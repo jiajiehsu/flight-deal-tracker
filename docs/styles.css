@@ -891,6 +891,10 @@ table.data-table th.num {
   box-shadow: var(--shadow);
 }
 
+.modal-card-wide {
+  max-width: 860px;
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -912,26 +916,28 @@ table.data-table th.num {
   gap: 16px;
 }
 
-.preset-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 8px;
-}
-
-.preset-card {
+.modal-section {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 7px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 9px;
   background: var(--surface-elevated);
   border: 1px solid var(--border);
-  cursor: pointer;
-  font-size: 13px;
 }
 
-.preset-card input {
-  accent-color: var(--buy);
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.section-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .custom-form {
@@ -940,13 +946,222 @@ table.data-table th.num {
   gap: 8px;
 }
 
-.custom-form input {
+.custom-form-route {
+  grid-template-columns: 92px 104px minmax(150px, 1.4fr) 115px 135px auto;
+}
+
+.custom-form input,
+.sync-field input {
+  width: 100%;
   padding: 8px 10px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: var(--bg);
   color: var(--text);
   font-size: 13px;
+}
+
+.custom-form input:focus,
+.sync-field input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-presets-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+}
+
+.quick-presets-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-pill {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.preset-pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.managed-routes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.managed-route-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.managed-route-row.is-disabled {
+  opacity: 0.65;
+}
+
+.managed-route-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--buy);
+  cursor: pointer;
+}
+
+.route-code-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.route-main-meta {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.route-main-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-status-pill {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--surface-elevated);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.route-status-pill.synced {
+  background: var(--buy-soft);
+  border-color: transparent;
+  color: var(--buy);
+}
+
+.route-status-pill.pending {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.route-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-danger-link {
+  color: var(--sell);
+}
+
+.sync-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 110px minmax(240px, 1.5fr);
+  gap: 10px;
+}
+
+.sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sync-field > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.token-row {
+  display: flex;
+  gap: 6px;
+}
+
+.sync-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checkbox-inline input {
+  accent-color: var(--buy);
+}
+
+.inline-feedback {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+
+.inline-feedback.ok {
+  background: var(--buy-soft);
+  border-color: transparent;
+  color: var(--buy);
+}
+
+.inline-feedback.err {
+  background: var(--sell-soft);
+  border-color: transparent;
+  color: var(--sell);
+}
+
+.inline-feedback.info {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
 }
 
 .toml-preview-block {
@@ -957,10 +1172,18 @@ table.data-table th.num {
 
 .toml-preview-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 13px;
+}
+
+.toml-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .toml-textarea {
@@ -973,6 +1196,23 @@ table.data-table th.num {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   resize: vertical;
+}
+
+.watchlist-pending-divider {
+  margin: 8px 6px 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.watch-item.pending-route {
+  border: 1px dashed var(--border-strong);
+  opacity: 0.9;
 }
 
 /* Responsive */
@@ -988,6 +1228,14 @@ table.data-table th.num {
 
   .quote-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .custom-form-route {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sync-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1008,7 +1256,12 @@ table.data-table th.num {
     height: 270px;
   }
 
-  .custom-form {
+  .custom-form,
+  .custom-form-route {
     grid-template-columns: 1fr;
+  }
+
+  .managed-route-row {
+    grid-template-columns: auto 1fr auto;
   }
 }

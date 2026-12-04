@@ -43,7 +43,7 @@
 
     <div class="topbar-actions">
       <button id="btn-manage-countries" type="button" class="btn btn-secondary">
-        管理自選國家 / 匯出 config.toml
+        ⚙️ 自訂航線管理
       </button>
       <button id="btn-theme-toggle" type="button" class="btn btn-icon" aria-label="切換深淺色主題" title="切換深色／淺色主題">
         淺色模式
@@ -59,6 +59,8 @@
           <p class="panel-caption">勾選納入比較，點擊列切換主圖</p>
         </div>
         <div class="selection-actions">
+          <button id="btn-quick-add-route" type="button" class="btn-link">+ 新增</button>
+          <span class="divider-dot">·</span>
           <button id="btn-select-all" type="button" class="btn-link">全選</button>
           <span class="divider-dot">·</span>
           <button id="btn-deselect-all" type="button" class="btn-link">清除</button>
@@ -203,32 +205,182 @@
 
   <div id="config-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="config-modal-title">
     <div class="modal-backdrop" id="config-modal-backdrop"></div>
-    <div class="modal-card">
+    <div class="modal-card modal-card-wide">
       <div class="modal-header">
         <div>
-          <h2 id="config-modal-title">管理自選國家 &amp; 產生 config.toml</h2>
-          <p class="panel-caption">勾選想加入追蹤的國家或新增自訂機場代碼，複製後貼回 GitHub 的 config.toml 即可自動排程。</p>
+          <h2 id="config-modal-title">⚙️ 自訂航線管理（出發地＋目的地）</h2>
+          <p class="panel-caption">自由新增、編輯、開關或刪除追蹤航線；支援一鍵同步回 GitHub、GitHub Actions 表單免改檔，或複製 TOML 手動貼回。</p>
         </div>
         <button id="btn-close-modal" type="button" class="btn btn-icon" aria-label="關閉視窗">✕</button>
       </div>
 
       <div class="modal-body">
-        <div class="preset-grid" id="preset-country-grid"></div>
+        <section class="modal-section">
+          <div class="section-heading">
+            <h3 id="route-form-heading">新增自訂航線</h3>
+            <span class="muted">輸入 3 碼 IATA 機場代碼，支援自訂不同出發機場（如 TPE、KHH、TSA）</span>
+          </div>
 
-        <form id="custom-airport-form" class="custom-form">
-          <input id="custom-code" type="text" maxlength="3" placeholder="3碼IATA (如 CDG)" required />
-          <input id="custom-name" type="text" placeholder="顯示名稱 (如 法國（巴黎戴高樂）)" required />
-          <input id="custom-region" type="text" placeholder="區域 (如 歐洲)" value="自訂" />
-          <button type="submit" class="btn btn-secondary">新增機場</button>
-        </form>
+          <form id="custom-airport-form" class="custom-form custom-form-route">
+            <input
+              id="custom-origin"
+              type="text"
+              maxlength="3"
+              list="origin-iata-list"
+              placeholder="出發 (如 TPE)"
+              value="TPE"
+              aria-label="出發機場 3 碼 IATA"
+              required
+            />
+            <input
+              id="custom-code"
+              type="text"
+              maxlength="3"
+              placeholder="目的地 (如 FUK)"
+              aria-label="目的地機場 3 碼 IATA"
+              required
+            />
+            <input
+              id="custom-name"
+              type="text"
+              placeholder="顯示名稱 (如 日本（福岡）)"
+              aria-label="顯示名稱"
+              required
+            />
+            <input
+              id="custom-region"
+              type="text"
+              list="region-suggestions"
+              placeholder="區域 (如 日韓熱門)"
+              value="自訂"
+              aria-label="區域分類"
+            />
+            <input
+              id="custom-min-price"
+              type="number"
+              min="1"
+              step="100"
+              placeholder="最低價下限(選填)"
+              aria-label="單一路線合理最低價下限（選填）"
+            />
+            <div class="form-actions">
+              <button id="btn-submit-route" type="submit" class="btn btn-primary">+ 加入航線</button>
+              <button id="btn-cancel-edit" type="button" class="btn btn-secondary hidden">取消</button>
+            </div>
+          </form>
 
-        <div class="toml-preview-block">
+          <datalist id="origin-iata-list">
+            <option value="TPE">桃園 (TPE)</option>
+            <option value="KHH">高雄 (KHH)</option>
+            <option value="TSA">台北松山 (TSA)</option>
+            <option value="RMQ">台中 (RMQ)</option>
+            <option value="HKG">香港 (HKG)</option>
+            <option value="NRT">東京成田 (NRT)</option>
+          </datalist>
+          <datalist id="region-suggestions">
+            <option value="日韓熱門"></option>
+            <option value="東南亞"></option>
+            <option value="歐洲"></option>
+            <option value="北美"></option>
+            <option value="紐澳"></option>
+            <option value="南亞探索"></option>
+            <option value="中亞探索"></option>
+            <option value="東北亞探索"></option>
+            <option value="自訂"></option>
+          </datalist>
+
+          <div id="route-form-msg" class="inline-feedback hidden" role="status"></div>
+
+          <div class="quick-presets-block">
+            <span class="muted">快速加入常用航線：</span>
+            <div id="quick-presets-strip" class="quick-presets-strip"></div>
+          </div>
+        </section>
+
+        <section class="modal-section">
+          <div class="section-heading">
+            <h3 id="managed-routes-summary">目前航線清單</h3>
+            <button id="btn-reset-routes" type="button" class="btn-link">恢復成目前 Repo 設定</button>
+          </div>
+          <div id="managed-routes-list" class="managed-routes-list"></div>
+        </section>
+
+        <section class="modal-section sync-section">
+          <div class="section-heading">
+            <h3>方式一：一鍵同步回 GitHub（直接更新 config.toml）</h3>
+            <span class="muted">Token 僅存於本機瀏覽器，直接呼叫 GitHub API，不經第三方伺服器</span>
+          </div>
+
+          <div class="sync-grid">
+            <label class="sync-field">
+              <span>Repository (owner/repo)</span>
+              <input id="gh-repo" type="text" placeholder="例如 jiajiehsu/flight-deal-tracker" />
+            </label>
+            <label class="sync-field sync-field-sm">
+              <span>分支 Branch</span>
+              <input id="gh-branch" type="text" value="main" />
+            </label>
+            <label class="sync-field sync-field-token">
+              <span>
+                GitHub Fine-Grained Token
+                <a
+                  href="https://github.com/settings/personal-access-tokens/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-link"
+                >建立 Token ↗</a>
+              </span>
+              <div class="token-row">
+                <input
+                  id="gh-token"
+                  type="password"
+                  autocomplete="off"
+                  placeholder="需此 Repo 的 Contents (Read & Write) 與 Actions (Read & Write) 權限"
+                />
+                <button id="btn-clear-token" type="button" class="btn btn-secondary btn-sm">清除</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="sync-footer">
+            <label class="checkbox-inline">
+              <input id="gh-trigger-fetch" type="checkbox" checked />
+              <span>同步後立即執行一次抓價並更新看盤室</span>
+            </label>
+            <button id="btn-sync-github" type="button" class="btn btn-primary">
+              🚀 一鍵同步到 GitHub
+            </button>
+          </div>
+          <div id="gh-sync-status" class="inline-feedback hidden" role="status"></div>
+        </section>
+
+        <section class="modal-section">
           <div class="toml-preview-header">
-            <span>產生的 <code>[[destinations]]</code> 設定片段</span>
-            <button id="btn-copy-toml" type="button" class="btn btn-primary btn-sm">複製 TOML 設定</button>
+            <span><strong>方式二：免 Token 操作</strong>（複製 <code>[[destinations]]</code> 片段或使用 GitHub Actions 表單）</span>
+            <div class="toml-actions">
+              <a
+                id="link-manage-workflow"
+                class="btn btn-secondary btn-sm"
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Actions 表單增刪 ↗
+              </a>
+              <a
+                id="link-edit-config"
+                class="btn btn-secondary btn-sm"
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                編輯 config.toml ↗
+              </a>
+              <button id="btn-copy-toml" type="button" class="btn btn-primary btn-sm">複製 TOML</button>
+            </div>
           </div>
           <textarea id="toml-output" class="toml-textarea" rows="8" readonly></textarea>
-        </div>
+        </section>
       </div>
     </div>
   </div>

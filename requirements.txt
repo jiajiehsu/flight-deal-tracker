@@ -1,2 +1,4 @@
 # 免費直連 Google Flights（免 API Key）
 flights>=0.11.0
+# Windows 本機執行 zoneinfo（Asia/Taipei）所需時區資料
+tzdata>=2024.1; sys_platform == "win32"

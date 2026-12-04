@@ -110,7 +110,20 @@ def export_market_data(
             "max_stops": cfg.search.max_stops,
             "sd_multiplier": cfg.analytics.sd_multiplier,
             "min_samples": cfg.analytics.min_samples,
+            "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         },
+        "configured_routes": [
+            {
+                "route_id": f"{d.origin or cfg.search.origin}-{d.code}",
+                "origin": d.origin or cfg.search.origin,
+                "destination": d.code,
+                "name": d.name,
+                "region": d.region,
+                "enabled": d.enabled,
+                "min_sane_price": d.min_sane_price,
+            }
+            for d in cfg.destinations
+        ],
         "health": storage.get_weekly_run_health(days=7, now=generated_at),
         "routes": routes_payload,
         "recent_alerts": storage.get_recent_alerts(limit=50),

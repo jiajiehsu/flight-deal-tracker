@@ -1,0 +1,128 @@
+name: Manage Flight Routes
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "操作類型（新增/更新、移除、啟用、停用）"
+        required: true
+        default: "add"
+        type: choice
+        options:
+          - add
+          - remove
+          - enable
+          - disable
+      origin:
+        description: "出發機場 3 碼 IATA（留空使用預設 TPE，例如 KHH、TSA、HKG）"
+        required: false
+        default: ""
+        type: string
+      destination:
+        description: "目的地機場 3 碼 IATA（例如 FUK、CDG、SYD）"
+        required: true
+        type: string
+      name:
+        description: "顯示名稱（新增/更新時建議填寫，例如 日本（福岡））"
+        required: false
+        default: ""
+        type: string
+      region:
+        description: "區域分類（新增/更新時選填，例如 日韓熱門、歐洲、東南亞、自訂）"
+        required: false
+        default: "自訂"
+        type: string
+      min_sane_price:
+        description: "選填：單一路線最低合理票價下限（例如 4000，留空使用全域預設）"
+        required: false
+        default: ""
+        type: string
+      run_fetch_now:
+        description: "更新 config.toml 後是否立即抓取票價並更新看盤室"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flight-tracker
+  cancel-in-progress: false
+
+jobs:
+  manage-routes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Update routes in config.toml
+        env:
+          ACTION: ${{ inputs.action }}
+          ORIGIN: ${{ inputs.origin }}
+          DESTINATION: ${{ inputs.destination }}
+          ROUTE_NAME: ${{ inputs.name }}
+          REGION: ${{ inputs.region }}
+          MIN_SANE_PRICE: ${{ inputs.min_sane_price }}
+        run: |
+          args=("$ACTION" --destination "$DESTINATION")
+          if [ -n "$ORIGIN" ]; then
+            args+=(--origin "$ORIGIN")
+          fi
+          if [ "$ACTION" = "add" ]; then
+            if [ -n "$ROUTE_NAME" ]; then
+              args+=(--name "$ROUTE_NAME")
+            fi
+            if [ -n "$REGION" ]; then
+              args+=(--region "$REGION")
+            fi
+            if [ -n "$MIN_SANE_PRICE" ]; then
+              args+=(--min-sane-price "$MIN_SANE_PRICE")
+            fi
+          fi
+          python -m src.manage_routes "${args[@]}"
+
+      - name: Install dependencies (when fetching immediately)
+        if: ${{ inputs.run_fetch_now == true }}
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run flight deal tracker to refresh dashboard
+        if: ${{ inputs.run_fetch_now == true }}
+        id: run-tracker
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          FLIGHT_PROVIDER: ${{ vars.FLIGHT_PROVIDER }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          SEARCHAPI_API_KEY: ${{ secrets.SEARCHAPI_API_KEY }}
+          AMADEUS_CLIENT_ID: ${{ secrets.AMADEUS_CLIENT_ID }}
+          AMADEUS_CLIENT_SECRET: ${{ secrets.AMADEUS_CLIENT_SECRET }}
+          AMADEUS_ENV: ${{ vars.AMADEUS_ENV }}
+        run: python -m src.main
+
+      - name: Commit and push updated config and price history
+        if: ${{ !cancelled() && (success() || steps.run-tracker.outcome == 'failure') }}
+        env:
+          ACTION: ${{ inputs.action }}
+          ORIGIN: ${{ inputs.origin }}
+          DESTINATION: ${{ inputs.destination }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add config.toml data/flight_prices.db data/latest_summary.json docs/data/market.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            ROUTE_TAG="${ORIGIN:-TPE}-${DESTINATION}"
+            git commit -m "chore(routes): ${ACTION} ${ROUTE_TAG} [skip ci]"
+            git pull --rebase
+            git push
+          else
+            echo "No changes to commit."
+          fi

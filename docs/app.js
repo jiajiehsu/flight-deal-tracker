@@ -5,15 +5,22 @@
     theme: "ft_theme_v1",
     selected: "ft_selected_routes_v1",
     customPresets: "ft_custom_presets_v1",
+    routeDraft: "ft_route_draft_v2",
+    ghRepo: "ft_gh_repo_v1",
+    ghBranch: "ft_gh_branch_v1",
+    ghToken: "ft_gh_token_v1",
   };
 
-  const EXTRA_PRESETS = [
-    { code: "CDG", name: "法國（巴黎戴高樂）", region: "歐洲" },
-    { code: "SIN", name: "新加坡（樟宜）", region: "東南亞" },
-    { code: "SYD", name: "澳洲（雪梨）", region: "紐澳" },
-    { code: "SFO", name: "美國（舊金山）", region: "北美" },
-    { code: "FUK", name: "日本（福岡）", region: "日韓熱門" },
-    { code: "CTS", name: "日本（札幌新千歲）", region: "日韓熱門" },
+  const QUICK_PRESETS = [
+    { origin: "TPE", destination: "FUK", name: "日本（福岡）", region: "日韓熱門" },
+    { origin: "TPE", destination: "CTS", name: "日本（札幌新千歲）", region: "日韓熱門" },
+    { origin: "TPE", destination: "CDG", name: "法國（巴黎戴高樂）", region: "歐洲" },
+    { origin: "TPE", destination: "SIN", name: "新加坡（樟宜）", region: "東南亞" },
+    { origin: "TPE", destination: "SYD", name: "澳洲（雪梨）", region: "紐澳" },
+    { origin: "TPE", destination: "SFO", name: "美國（舊金山）", region: "北美" },
+    { origin: "KHH", destination: "NRT", name: "高雄 → 東京成田", region: "日韓熱門" },
+    { origin: "KHH", destination: "KIX", name: "高雄 → 大阪關西", region: "日韓熱門" },
+    { origin: "KHH", destination: "ICN", name: "高雄 → 首爾仁川", region: "日韓熱門" },
   ];
 
   const state = {
@@ -30,11 +37,60 @@
     pinnedPoint: null,
     chartPoints: [],
     chartMeta: null,
-    presets: [],
-    configCheckedCodes: new Set(),
+    repoRoutes: [],
+    managedRoutes: [],
+    editingRouteId: null,
   };
 
   const el = (id) => document.getElementById(id);
+
+  function escapeHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function escapeTomlString(val) {
+    return String(val ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, '\\"')
+      .replace(/\r?\n/g, " ");
+  }
+
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  function base64ToUtf8(b64) {
+    const binary = atob(String(b64 || "").replace(/\s+/g, ""));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  function getDefaultOrigin() {
+    return String(state.market?.config?.origin || "TPE").trim().toUpperCase();
+  }
+
+  function detectGitHubRepo() {
+    const saved = (localStorage.getItem(STORAGE_KEYS.ghRepo) || "").trim();
+    if (saved) return saved;
+    const fromConfig = String(state.market?.config?.repo || "").trim();
+    if (fromConfig) return fromConfig;
+    const host = window.location.hostname || "";
+    if (host.endsWith(".github.io")) {
+      const owner = host.slice(0, -".github.io".length);
+      const seg = (window.location.pathname || "").split("/").filter(Boolean)[0];
+      if (owner && seg) return `${owner}/${seg}`;
+    }
+    return "";
+  }
 
   function fmtTwd(val) {
     if (val === null || val === undefined || Number.isNaN(val)) return "--";
@@ -212,32 +268,93 @@
     localStorage.setItem(STORAGE_KEYS.selected, JSON.stringify([...state.selectedRoutes]));
   }
 
-  function initPresets() {
-    const routes = state.market.routes || [];
-    const seen = new Set();
-    const list = [];
-    for (const r of routes) {
-      seen.add(r.destination);
-      list.push({ code: r.destination, name: r.name, region: r.region || "其他", activeInRepo: true });
-    }
-    for (const p of EXTRA_PRESETS) {
-      if (!seen.has(p.code)) {
-        seen.add(p.code);
-        list.push({ ...p, activeInRepo: false });
-      }
-    }
+  function normalizeRouteEntry(entry, defaultOrigin) {
+    const origin = String(entry.origin || defaultOrigin || "TPE").trim().toUpperCase();
+    const destination = String(entry.destination || entry.code || "").trim().toUpperCase();
+    const minPriceRaw = entry.min_sane_price;
+    const minPrice =
+      minPriceRaw !== null && minPriceRaw !== undefined && minPriceRaw !== "" && Number.isFinite(Number(minPriceRaw))
+        ? Math.max(1, Math.round(Number(minPriceRaw)))
+        : null;
+    return {
+      route_id: `${origin}-${destination}`,
+      origin,
+      destination,
+      name: String(entry.name || destination).trim() || destination,
+      region: String(entry.region || "其他").trim() || "其他",
+      enabled: entry.enabled !== false,
+      min_sane_price: minPrice,
+    };
+  }
+
+  function computeRepoSignature(routes) {
+    return routes
+      .map((r) => `${r.route_id}|${r.name}|${r.region}|${r.enabled ? 1 : 0}|${r.min_sane_price ?? ""}`)
+      .join(";");
+  }
+
+  function saveManagedRoutesDraft() {
     try {
-      const custom = JSON.parse(localStorage.getItem(STORAGE_KEYS.customPresets) || "[]");
-      for (const c of custom) {
-        if (c.code && !seen.has(c.code)) {
-          seen.add(c.code);
-          list.push({ ...c, activeInRepo: false });
+      const payload = {
+        baseSignature: computeRepoSignature(state.repoRoutes),
+        routes: state.managedRoutes,
+      };
+      localStorage.setItem(STORAGE_KEYS.routeDraft, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function initManagedRoutes() {
+    const defaultOrigin = getDefaultOrigin();
+    const sourceList =
+      Array.isArray(state.market.configured_routes) && state.market.configured_routes.length > 0
+        ? state.market.configured_routes
+        : state.market.routes || [];
+
+    const repoRoutes = sourceList
+      .map((r) => normalizeRouteEntry(r, defaultOrigin))
+      .filter((r) => /^[A-Z]{3}$/.test(r.origin) && /^[A-Z]{3}$/.test(r.destination));
+
+    state.repoRoutes = repoRoutes;
+    const currentSig = computeRepoSignature(repoRoutes);
+
+    let restored = null;
+    try {
+      const rawDraft = JSON.parse(localStorage.getItem(STORAGE_KEYS.routeDraft) || "null");
+      if (rawDraft && Array.isArray(rawDraft.routes) && rawDraft.routes.length > 0) {
+        const cleaned = rawDraft.routes
+          .map((r) => normalizeRouteEntry(r, defaultOrigin))
+          .filter((r) => /^[A-Z]{3}$/.test(r.origin) && /^[A-Z]{3}$/.test(r.destination));
+        if (rawDraft.baseSignature === currentSig) {
+          restored = cleaned;
+        } else {
+          // Repo config changed: keep latest repo routes and preserve any still-unsynced custom additions
+          const repoIds = new Set(repoRoutes.map((r) => r.route_id));
+          const extraUnsynced = cleaned.filter((r) => !repoIds.has(r.route_id));
+          restored = [...repoRoutes.map((r) => ({ ...r })), ...extraUnsynced];
         }
       }
     } catch (_) {}
 
-    state.presets = list;
-    state.configCheckedCodes = new Set(list.filter((p) => p.activeInRepo).map((p) => p.code));
+    if (!restored) {
+      // Migrate legacy v1 custom presets if present
+      const legacyExtras = [];
+      try {
+        const legacy = JSON.parse(localStorage.getItem(STORAGE_KEYS.customPresets) || "[]");
+        const repoIds = new Set(repoRoutes.map((r) => r.route_id));
+        for (const c of legacy) {
+          if (c && c.code) {
+            const norm = normalizeRouteEntry({ ...c, origin: defaultOrigin, enabled: true }, defaultOrigin);
+            if (/^[A-Z]{3}$/.test(norm.destination) && !repoIds.has(norm.route_id)) {
+              legacyExtras.push(norm);
+            }
+          }
+        }
+      } catch (_) {}
+      restored = [...repoRoutes.map((r) => ({ ...r })), ...legacyExtras];
+    }
+
+    state.managedRoutes = restored;
+    saveManagedRoutesDraft();
   }
 
   function renderHeader() {
@@ -343,10 +460,10 @@
       info.className = "watch-info";
       info.innerHTML = `
         <div class="watch-code-row">
-          <span class="watch-code">${r.origin} → ${r.destination}</span>
-          <span class="watch-region">${r.region || "其他"}</span>
+          <span class="watch-code">${escapeHtml(r.origin)} → ${escapeHtml(r.destination)}</span>
+          <span class="watch-region">${escapeHtml(r.region || "其他")}</span>
         </div>
-        <div class="watch-name">${r.name}</div>
+        <div class="watch-name">${escapeHtml(r.name)}</div>
       `;
 
       const right = document.createElement("div");
@@ -386,6 +503,47 @@
       });
 
       list.appendChild(item);
+    }
+
+    // Show unsynced custom routes added locally in browser so user sees them immediately
+    const liveIds = new Set(routes.map((r) => r.route_id));
+    const pendingRoutes = state.managedRoutes.filter((r) => r.enabled && !liveIds.has(r.route_id));
+    if (pendingRoutes.length > 0 && state.regionFilter !== "僅看買點") {
+      const divider = document.createElement("div");
+      divider.className = "watchlist-pending-divider";
+      divider.innerHTML = `<span>待同步自訂航線 (${pendingRoutes.length})</span><button type="button" class="btn-link">前往同步</button>`;
+      divider.querySelector("button").addEventListener("click", () => openRouteManagerModal(false));
+      list.appendChild(divider);
+
+      for (const pr of pendingRoutes) {
+        const matchesPending =
+          !query ||
+          pr.route_id.toLowerCase().includes(query) ||
+          pr.origin.toLowerCase().includes(query) ||
+          pr.destination.toLowerCase().includes(query) ||
+          pr.name.toLowerCase().includes(query) ||
+          (pr.region || "").toLowerCase().includes(query);
+        if (!matchesPending) continue;
+
+        const row = document.createElement("div");
+        row.className = "watch-item pending-route";
+        row.setAttribute("role", "listitem");
+        const quickUrl = `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${pr.origin} to ${pr.destination}`)}&curr=TWD&hl=zh-TW`;
+        row.innerHTML = `
+          <span class="route-status-pill pending">待同步</span>
+          <div class="watch-info">
+            <div class="watch-code-row">
+              <span class="watch-code">${escapeHtml(pr.origin)} → ${escapeHtml(pr.destination)}</span>
+              <span class="watch-region">${escapeHtml(pr.region || "自訂")}</span>
+            </div>
+            <div class="watch-name">${escapeHtml(pr.name)}</div>
+          </div>
+          <a class="btn-link" href="${quickUrl}" target="_blank" rel="noopener noreferrer">查票 ↗</a>
+        `;
+        row.querySelector("a").addEventListener("click", (ev) => ev.stopPropagation());
+        row.addEventListener("click", () => openRouteManagerModal(false));
+        list.appendChild(row);
+      }
     }
   }
 
@@ -826,36 +984,407 @@
     renderSignalTape();
   }
 
-  function renderTomlOutput() {
-    const selected = state.presets.filter((p) => state.configCheckedCodes.has(p.code));
-    const blocks = selected.map(
-      (p) =>
-        `[[destinations]]\ncode = "${p.code}"\nname = "${p.name}"\nregion = "${p.region || "其他"}"\nenabled = true`
-    );
-    el("toml-output").value = blocks.join("\n\n");
+  function formatDestinationsToml(routes, defaultOrigin) {
+    const defOrigin = String(defaultOrigin || "TPE").trim().toUpperCase();
+    return routes
+      .map((r) => {
+        const lines = ["[[destinations]]"];
+        if (r.origin && r.origin !== defOrigin) {
+          lines.push(`origin = "${escapeTomlString(r.origin)}"`);
+        }
+        lines.push(`code = "${escapeTomlString(r.destination)}"`);
+        lines.push(`name = "${escapeTomlString(r.name)}"`);
+        lines.push(`region = "${escapeTomlString(r.region || "其他")}"`);
+        lines.push(`enabled = ${r.enabled ? "true" : "false"}`);
+        if (r.min_sane_price !== null && r.min_sane_price !== undefined) {
+          lines.push(`min_sane_price = ${Math.round(r.min_sane_price)}`);
+        }
+        return lines.join("\n");
+      })
+      .join("\n\n");
   }
 
-  function renderPresetModal() {
-    const grid = el("preset-country-grid");
-    grid.innerHTML = "";
-    for (const p of state.presets) {
-      const label = document.createElement("label");
-      label.className = "preset-card";
+  function replaceDestinationsInToml(rawToml, routes, defaultOrigin) {
+    const newline = rawToml.includes("\r\n") ? "\r\n" : "\n";
+    const lines = rawToml.split(/\r?\n/);
+    const destHeaderRe = /^[ \t]*\[\[destinations\]\][ \t]*(?:#.*)?$/;
+    const tableHeaderRe = /^[ \t]*\[(?!\[)[^\]]+\][ \t]*(?:#.*)?$/;
+
+    let firstDestIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (destHeaderRe.test(lines[i])) {
+        firstDestIdx = i;
+        break;
+      }
+    }
+
+    const formatted = formatDestinationsToml(routes, defaultOrigin);
+    if (firstDestIdx === -1) {
+      const prefix = rawToml.trimEnd();
+      const combined = prefix ? `${prefix}\n\n${formatted}\n` : `${formatted}\n`;
+      return combined.replace(/\n/g, newline);
+    }
+
+    let suffixStartIdx = -1;
+    for (let i = firstDestIdx + 1; i < lines.length; i++) {
+      if (tableHeaderRe.test(lines[i])) {
+        suffixStartIdx = i;
+        break;
+      }
+    }
+
+    const prefixLines = lines.slice(0, firstDestIdx);
+    while (prefixLines.length > 0 && prefixLines[prefixLines.length - 1].trim() === "") {
+      prefixLines.pop();
+    }
+
+    const parts = [];
+    if (prefixLines.length > 0) parts.push(prefixLines.join("\n"));
+    parts.push(formatted);
+    if (suffixStartIdx !== -1) {
+      const suffix = lines.slice(suffixStartIdx).join("\n").trim();
+      if (suffix) parts.push(suffix);
+    }
+    return `${parts.join("\n\n")}\n`.replace(/\n/g, newline);
+  }
+
+  function setInlineFeedback(elId, message, kind = "info", allowHtml = false) {
+    const box = el(elId);
+    if (!box) return;
+    if (!message) {
+      box.classList.add("hidden");
+      box.textContent = "";
+      return;
+    }
+    box.className = `inline-feedback ${kind}`;
+    if (allowHtml) box.innerHTML = message;
+    else box.textContent = message;
+    box.classList.remove("hidden");
+  }
+
+  function updateGitHubLinks() {
+    const repo = (el("gh-repo")?.value || detectGitHubRepo()).trim();
+    const branch = (el("gh-branch")?.value || "main").trim() || "main";
+    const editLink = el("link-edit-config");
+    const wfLink = el("link-manage-workflow");
+    if (repo && /^[^/\s]+\/[^/\s]+$/.test(repo)) {
+      if (editLink) editLink.href = `https://github.com/${repo}/edit/${encodeURIComponent(branch)}/config.toml`;
+      if (wfLink) wfLink.href = `https://github.com/${repo}/actions/workflows/manage_routes.yml`;
+    } else {
+      if (editLink) editLink.href = "https://github.com";
+      if (wfLink) wfLink.href = "https://github.com";
+    }
+  }
+
+  function renderTomlOutput() {
+    const output = el("toml-output");
+    if (!output) return;
+    output.value = formatDestinationsToml(state.managedRoutes, getDefaultOrigin());
+  }
+
+  function resetRouteForm() {
+    state.editingRouteId = null;
+    el("route-form-heading").textContent = "新增自訂航線";
+    el("btn-submit-route").textContent = "+ 加入航線";
+    el("btn-cancel-edit").classList.add("hidden");
+    el("custom-origin").value = getDefaultOrigin();
+    el("custom-code").value = "";
+    el("custom-name").value = "";
+    el("custom-region").value = "自訂";
+    el("custom-min-price").value = "";
+  }
+
+  function renderQuickPresets() {
+    const strip = el("quick-presets-strip");
+    if (!strip) return;
+    strip.innerHTML = "";
+    const existingIds = new Set(state.managedRoutes.map((r) => r.route_id));
+    let count = 0;
+
+    for (const p of QUICK_PRESETS) {
+      const rid = `${p.origin}-${p.destination}`;
+      if (existingIds.has(rid)) continue;
+      count++;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-pill";
+      btn.textContent = `+ ${p.origin}→${p.destination} ${p.name}`;
+      btn.addEventListener("click", () => {
+        state.managedRoutes.push(normalizeRouteEntry({ ...p, enabled: true }, getDefaultOrigin()));
+        saveManagedRoutesDraft();
+        setInlineFeedback("route-form-msg", `已加入 ${p.origin} → ${p.destination}（${p.name}），記得同步到 GitHub 才會開始自動抓價。`, "ok");
+        renderRouteManagerModal();
+        renderWatchlist();
+      });
+      strip.appendChild(btn);
+    }
+
+    if (count === 0) {
+      strip.innerHTML = '<span class="muted">所有常用範例皆已加入清單</span>';
+    }
+  }
+
+  function renderManagedRoutesList() {
+    const container = el("managed-routes-list");
+    if (!container) return;
+    container.innerHTML = "";
+
+    const enabledCount = state.managedRoutes.filter((r) => r.enabled).length;
+    el("managed-routes-summary").textContent = `目前航線清單：共 ${state.managedRoutes.length} 條（啟用 ${enabledCount} 條）`;
+
+    if (state.managedRoutes.length === 0) {
+      container.innerHTML = '<div class="muted" style="padding:10px;text-align:center;">目前沒有任何航線，請使用上方表單新增。</div>';
+      return;
+    }
+
+    const repoMap = new Map(state.repoRoutes.map((r) => [r.route_id, r]));
+
+    for (const route of state.managedRoutes) {
+      const repoEntry = repoMap.get(route.route_id);
+      let statusText = "待同步新增";
+      let statusClass = "pending";
+      if (repoEntry) {
+        const changed =
+          repoEntry.name !== route.name ||
+          repoEntry.region !== route.region ||
+          repoEntry.enabled !== route.enabled ||
+          repoEntry.min_sane_price !== route.min_sane_price;
+        if (changed) {
+          statusText = "已修改待同步";
+          statusClass = "pending";
+        } else if (route.enabled) {
+          statusText = "追蹤中";
+          statusClass = "synced";
+        } else {
+          statusText = "已停用";
+          statusClass = "";
+        }
+      } else if (!route.enabled) {
+        statusText = "待同步(停用)";
+        statusClass = "";
+      }
+
+      const row = document.createElement("div");
+      row.className = `managed-route-row${route.enabled ? "" : " is-disabled"}`;
+
       const cb = document.createElement("input");
       cb.type = "checkbox";
-      cb.checked = state.configCheckedCodes.has(p.code);
+      cb.checked = route.enabled;
+      cb.setAttribute("aria-label", `啟用或停用 ${route.origin} 到 ${route.destination}`);
       cb.addEventListener("change", () => {
-        if (cb.checked) state.configCheckedCodes.add(p.code);
-        else state.configCheckedCodes.delete(p.code);
-        renderTomlOutput();
+        if (!cb.checked && state.managedRoutes.filter((r) => r.enabled).length <= 1) {
+          cb.checked = true;
+          setInlineFeedback("route-form-msg", "至少需保留 1 條啟用中的航線，否則排程設定會無法通過驗證。", "err");
+          return;
+        }
+        route.enabled = cb.checked;
+        saveManagedRoutesDraft();
+        setInlineFeedback("route-form-msg", "");
+        renderRouteManagerModal();
+        renderWatchlist();
       });
-      const txt = document.createElement("span");
-      txt.innerHTML = `<strong>${p.code}</strong> ${p.name} <span class="muted">(${p.region})</span>`;
-      label.appendChild(cb);
-      label.appendChild(txt);
-      grid.appendChild(label);
+
+      const codeEl = document.createElement("span");
+      codeEl.className = "route-code-badge";
+      codeEl.textContent = `${route.origin} → ${route.destination}`;
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "route-main-meta";
+      const minPriceTag = route.min_sane_price ? `<span class="region-tag">下限 NT$${route.min_sane_price}</span>` : "";
+      metaEl.innerHTML = `
+        <span class="route-main-name">${escapeHtml(route.name)}</span>
+        <span class="region-tag">${escapeHtml(route.region || "其他")}</span>
+        ${minPriceTag}
+      `;
+
+      const statusEl = document.createElement("span");
+      statusEl.className = `route-status-pill ${statusClass}`;
+      statusEl.textContent = statusText;
+
+      const actionsEl = document.createElement("div");
+      actionsEl.className = "route-row-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn-link";
+      editBtn.textContent = "編輯";
+      editBtn.addEventListener("click", () => {
+        state.editingRouteId = route.route_id;
+        el("route-form-heading").textContent = `編輯航線：${route.origin} → ${route.destination}`;
+        el("btn-submit-route").textContent = "儲存修改";
+        el("btn-cancel-edit").classList.remove("hidden");
+        el("custom-origin").value = route.origin;
+        el("custom-code").value = route.destination;
+        el("custom-name").value = route.name;
+        el("custom-region").value = route.region || "自訂";
+        el("custom-min-price").value = route.min_sane_price ?? "";
+        el("custom-name").focus();
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-link btn-danger-link";
+      delBtn.textContent = "刪除";
+      delBtn.addEventListener("click", () => {
+        const remainingEnabled = state.managedRoutes.filter((r) => r.route_id !== route.route_id && r.enabled).length;
+        if (remainingEnabled === 0) {
+          setInlineFeedback("route-form-msg", "無法刪除最後一條啟用中的航線，請先新增或啟用其他航線。", "err");
+          return;
+        }
+        state.managedRoutes = state.managedRoutes.filter((r) => r.route_id !== route.route_id);
+        if (state.editingRouteId === route.route_id) resetRouteForm();
+        saveManagedRoutesDraft();
+        setInlineFeedback("route-form-msg", `已從清單移除 ${route.origin} → ${route.destination}（記得同步回 GitHub）。`, "info");
+        renderRouteManagerModal();
+        renderWatchlist();
+      });
+
+      actionsEl.appendChild(editBtn);
+      actionsEl.appendChild(delBtn);
+
+      row.appendChild(cb);
+      row.appendChild(codeEl);
+      row.appendChild(metaEl);
+      row.appendChild(statusEl);
+      row.appendChild(actionsEl);
+      container.appendChild(row);
     }
+  }
+
+  function renderRouteManagerModal() {
+    renderQuickPresets();
+    renderManagedRoutesList();
     renderTomlOutput();
+    updateGitHubLinks();
+  }
+
+  function openRouteManagerModal(focusDestination = false) {
+    const repoInput = el("gh-repo");
+    const branchInput = el("gh-branch");
+    const tokenInput = el("gh-token");
+    if (repoInput && !repoInput.value.trim()) {
+      repoInput.value = detectGitHubRepo();
+    }
+    if (branchInput) {
+      branchInput.value = localStorage.getItem(STORAGE_KEYS.ghBranch) || branchInput.value || "main";
+    }
+    if (tokenInput) {
+      tokenInput.value = localStorage.getItem(STORAGE_KEYS.ghToken) || "";
+    }
+    setInlineFeedback("route-form-msg", "");
+    setInlineFeedback("gh-sync-status", "");
+    renderRouteManagerModal();
+    el("config-modal").classList.remove("hidden");
+    if (focusDestination) {
+      el("custom-code")?.focus();
+    }
+  }
+
+  async function syncRoutesToGitHub() {
+    const repo = el("gh-repo").value.trim();
+    const branch = el("gh-branch").value.trim() || "main";
+    const token = el("gh-token").value.trim();
+    const triggerFetch = el("gh-trigger-fetch").checked;
+
+    if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) {
+      setInlineFeedback("gh-sync-status", "請輸入正確的 Repository 格式，例如 jiajiehsu/flight-deal-tracker。", "err");
+      return;
+    }
+    if (!token) {
+      setInlineFeedback(
+        "gh-sync-status",
+        "請先填入 GitHub Fine-Grained Token（僅存本機瀏覽器），或改用下方「方式二：Actions 表單增刪 / 編輯 config.toml」。",
+        "err"
+      );
+      return;
+    }
+    if (!state.managedRoutes.some((r) => r.enabled)) {
+      setInlineFeedback("gh-sync-status", "至少需要 1 條啟用中的航線才能同步。", "err");
+      return;
+    }
+
+    localStorage.setItem(STORAGE_KEYS.ghRepo, repo);
+    localStorage.setItem(STORAGE_KEYS.ghBranch, branch);
+    localStorage.setItem(STORAGE_KEYS.ghToken, token);
+    updateGitHubLinks();
+
+    const syncBtn = el("btn-sync-github");
+    syncBtn.disabled = true;
+    syncBtn.textContent = "同步中…";
+    setInlineFeedback("gh-sync-status", "正在讀取 GitHub 上的 config.toml…", "info");
+
+    const headers = {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+
+    try {
+      const getResp = await fetch(
+        `https://api.github.com/repos/${repo}/contents/config.toml?ref=${encodeURIComponent(branch)}`,
+        { headers }
+      );
+      if (!getResp.ok) {
+        const errBody = await getResp.json().catch(() => ({}));
+        throw new Error(`讀取 config.toml 失敗 (${getResp.status}): ${errBody.message || getResp.statusText}`);
+      }
+      const fileData = await getResp.json();
+      const currentToml = base64ToUtf8(fileData.content);
+      const updatedToml = replaceDestinationsInToml(currentToml, state.managedRoutes, getDefaultOrigin());
+
+      setInlineFeedback("gh-sync-status", "正在將自訂航線寫入 GitHub config.toml…", "info");
+      const putResp = await fetch(`https://api.github.com/repos/${repo}/contents/config.toml`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: `chore(routes): update custom routes (${state.managedRoutes.filter((r) => r.enabled).length} enabled)`,
+          content: utf8ToBase64(updatedToml),
+          sha: fileData.sha,
+          branch,
+        }),
+      });
+      if (!putResp.ok) {
+        const errBody = await putResp.json().catch(() => ({}));
+        throw new Error(`寫入 config.toml 失敗 (${putResp.status}): ${errBody.message || putResp.statusText}`);
+      }
+
+      // Sync succeeded — mark repoRoutes snapshot updated locally
+      state.repoRoutes = state.managedRoutes.map((r) => ({ ...r }));
+      saveManagedRoutesDraft();
+      renderRouteManagerModal();
+
+      let workflowMsg = "";
+      if (triggerFetch) {
+        setInlineFeedback("gh-sync-status", "config.toml 已更新！正在觸發 GitHub Actions 抓價任務…", "info");
+        const wfResp = await fetch(
+          `https://api.github.com/repos/${repo}/actions/workflows/flight_tracker.yml/dispatches`,
+          {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ref: branch,
+              inputs: { mode: "normal", provider_override: "", dry_run: "false" },
+            }),
+          }
+        );
+        if (wfResp.ok) {
+          const actionsUrl = `https://github.com/${repo}/actions/workflows/flight_tracker.yml`;
+          workflowMsg = `並已啟動抓價排程！<a href="${actionsUrl}" target="_blank" rel="noopener noreferrer" class="btn-link">查看 Actions 執行進度 ↗</a>（完成後重新整理此頁即可看到新航線票價）`;
+        } else {
+          const errBody = await wfResp.json().catch(() => ({}));
+          workflowMsg = `但自動觸發 Workflow 失敗（${wfResp.status}: ${escapeHtml(errBody.message || "請確認 Token 具 Actions: Read and write 權限")}），可先手動到 GitHub Actions 執行。`;
+        }
+      } else {
+        workflowMsg = "下次定時排程（或手動執行 Workflow）將套用新航線。";
+      }
+
+      setInlineFeedback("gh-sync-status", `✅ config.toml 已同步回 GitHub！${workflowMsg}`, "ok", true);
+    } catch (err) {
+      setInlineFeedback("gh-sync-status", `❌ ${err.message || "同步失敗，請檢查網路、Repo 名稱與 Token 權限。"}`, "err");
+    } finally {
+      syncBtn.disabled = false;
+      syncBtn.textContent = "🚀 一鍵同步到 GitHub";
+    }
   }
 
   function bindEvents() {
@@ -961,41 +1490,122 @@
     });
 
     const modal = el("config-modal");
-    const closeModal = () => modal.classList.add("hidden");
-    el("btn-manage-countries").addEventListener("click", () => {
-      renderPresetModal();
-      modal.classList.remove("hidden");
-    });
+    const closeModal = () => {
+      modal.classList.add("hidden");
+      resetRouteForm();
+    };
+    el("btn-manage-countries").addEventListener("click", () => openRouteManagerModal(false));
+    el("btn-quick-add-route")?.addEventListener("click", () => openRouteManagerModal(true));
     el("btn-close-modal").addEventListener("click", closeModal);
     el("config-modal-backdrop").addEventListener("click", closeModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modal.classList.contains("hidden")) closeModal();
+    });
+
+    el("btn-cancel-edit").addEventListener("click", () => {
+      resetRouteForm();
+      setInlineFeedback("route-form-msg", "");
+    });
+
+    el("btn-reset-routes").addEventListener("click", () => {
+      state.managedRoutes = state.repoRoutes.map((r) => ({ ...r }));
+      resetRouteForm();
+      saveManagedRoutesDraft();
+      setInlineFeedback("route-form-msg", "已恢復為目前 Repository 中的航線設定。", "info");
+      renderRouteManagerModal();
+      renderWatchlist();
+    });
 
     el("custom-airport-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      const origin = el("custom-origin").value.trim().toUpperCase();
       const code = el("custom-code").value.trim().toUpperCase();
       const name = el("custom-name").value.trim();
       const region = el("custom-region").value.trim() || "自訂";
-      if (!/^[A-Z]{3}$/.test(code) || !name) return;
+      const minPriceStr = el("custom-min-price").value.trim();
+      const minPrice = minPriceStr ? Number(minPriceStr) : null;
 
-      if (!state.presets.some((p) => p.code === code)) {
-        state.presets.push({ code, name, region, activeInRepo: false });
-        try {
-          const custom = JSON.parse(localStorage.getItem(STORAGE_KEYS.customPresets) || "[]");
-          custom.push({ code, name, region });
-          localStorage.setItem(STORAGE_KEYS.customPresets, JSON.stringify(custom));
-        } catch (_) {}
+      if (!/^[A-Z]{3}$/.test(origin)) {
+        setInlineFeedback("route-form-msg", "出發機場代碼必須為 3 碼英文 IATA 代碼（例如 TPE、KHH、TSA）。", "err");
+        return;
       }
-      state.configCheckedCodes.add(code);
-      el("custom-code").value = "";
-      el("custom-name").value = "";
-      renderPresetModal();
+      if (!/^[A-Z]{3}$/.test(code)) {
+        setInlineFeedback("route-form-msg", "目的地機場代碼必須為 3 碼英文 IATA 代碼（例如 FUK、CDG、SYD）。", "err");
+        return;
+      }
+      if (origin === code) {
+        setInlineFeedback("route-form-msg", `出發地與目的地不可皆為 ${origin}。`, "err");
+        return;
+      }
+      if (!name) {
+        setInlineFeedback("route-form-msg", "請輸入航線顯示名稱（例如 日本（福岡））。", "err");
+        return;
+      }
+      if (minPrice !== null && (!Number.isFinite(minPrice) || minPrice < 1)) {
+        setInlineFeedback("route-form-msg", "最低合理價下限必須為大於 0 的數字。", "err");
+        return;
+      }
+
+      const newEntry = normalizeRouteEntry(
+        { origin, destination: code, name, region, enabled: true, min_sane_price: minPrice },
+        getDefaultOrigin()
+      );
+
+      if (state.editingRouteId) {
+        const conflict = state.managedRoutes.some(
+          (r) => r.route_id === newEntry.route_id && r.route_id !== state.editingRouteId
+        );
+        if (conflict) {
+          setInlineFeedback("route-form-msg", `清單中已存在 ${origin} → ${code}，請直接編輯該筆航線。`, "err");
+          return;
+        }
+        state.managedRoutes = state.managedRoutes.map((r) =>
+          r.route_id === state.editingRouteId ? { ...newEntry, enabled: r.enabled } : r
+        );
+        setInlineFeedback("route-form-msg", `已更新 ${origin} → ${code}（${name}）。`, "ok");
+      } else {
+        const existingIdx = state.managedRoutes.findIndex((r) => r.route_id === newEntry.route_id);
+        if (existingIdx >= 0) {
+          state.managedRoutes[existingIdx] = newEntry;
+          setInlineFeedback("route-form-msg", `已更新既有航線 ${origin} → ${code}（${name}）並設為啟用。`, "ok");
+        } else {
+          state.managedRoutes.push(newEntry);
+          setInlineFeedback("route-form-msg", `已新增自訂航線 ${origin} → ${code}（${name}）！請同步至 GitHub 開始自動抓價。`, "ok");
+        }
+      }
+
+      resetRouteForm();
+      saveManagedRoutesDraft();
+      renderRouteManagerModal();
+      renderWatchlist();
     });
+
+    el("gh-repo").addEventListener("input", () => {
+      localStorage.setItem(STORAGE_KEYS.ghRepo, el("gh-repo").value.trim());
+      updateGitHubLinks();
+    });
+    el("gh-branch").addEventListener("input", () => {
+      localStorage.setItem(STORAGE_KEYS.ghBranch, el("gh-branch").value.trim() || "main");
+      updateGitHubLinks();
+    });
+    el("gh-token").addEventListener("input", () => {
+      const val = el("gh-token").value.trim();
+      if (val) localStorage.setItem(STORAGE_KEYS.ghToken, val);
+      else localStorage.removeItem(STORAGE_KEYS.ghToken);
+    });
+    el("btn-clear-token").addEventListener("click", () => {
+      el("gh-token").value = "";
+      localStorage.removeItem(STORAGE_KEYS.ghToken);
+      setInlineFeedback("gh-sync-status", "已從本機瀏覽器清除 Token。", "info");
+    });
+    el("btn-sync-github").addEventListener("click", syncRoutesToGitHub);
 
     el("btn-copy-toml").addEventListener("click", async () => {
       const txt = el("toml-output").value;
       try {
         await navigator.clipboard.writeText(txt);
         el("btn-copy-toml").textContent = "已複製 ✓";
-        setTimeout(() => (el("btn-copy-toml").textContent = "複製 TOML 設定"), 1800);
+        setTimeout(() => (el("btn-copy-toml").textContent = "複製 TOML"), 1800);
       } catch (_) {
         el("toml-output").select();
         document.execCommand("copy");
@@ -1037,7 +1647,7 @@
     }
 
     state.activeRouteId = allIds[0] || null;
-    initPresets();
+    initManagedRoutes();
     bindEvents();
     renderHeader();
     renderRegionFilters();

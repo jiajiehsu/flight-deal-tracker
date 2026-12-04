@@ -52,7 +52,10 @@
 - **自選股報價清單（左側）**：支援關鍵字搜尋、區域篩選、只看破下軌買點，並可用勾選框自選要列入比較的國家。
 - **布林通道主圖（TradingView 風格）**：顯示 `Mean` 均線、`±N·SD` 通道帶、破下軌買進點標記；支援切換「全年出發日曲線 / 歷史採集走勢」、切換 `5/6/7/8` 天停留天數、拖曳 **SD 門檻滑桿 (`1.0–3.0`)** 即時試算買點。
 - **月份價格熱力圖 & 買進訊號快訊**：橫向比較已勾選國家的便宜月份，或直接從訊號表一鍵跳轉 Google Flights 查票。
-- **⚙️ 管理自選國家 / 匯出 `config.toml`**：在網頁上勾選預設國家或新增任何 3 碼機場代碼（如 `CDG`、`SIN`、`SYD`），一鍵複製產生的設定貼回 [`config.toml`](config.toml) Commit 即可讓 GitHub Actions 自動追蹤！
+- **⚙️ 自訂航線管理（出發地＋目的地）**：支援在網頁上直接新增／編輯／開關／刪除完整航線（可自訂不同出發地如 `TPE`、`KHH`、`TSA` 與任意 3 碼目的地 IATA），提供三種更新方式：
+  1. **看盤室一鍵同步回 GitHub**（填入僅存本機瀏覽器的 Fine-Grained Token，一鍵更新 `config.toml` 並自動觸發抓價）
+  2. **GitHub Actions 免改檔表單**：到 **`Actions`** → **`Manage Flight Routes`** → **`Run workflow`**，直接填寫出發地、目的地、名稱與區域即可自動新增／移除／停用並立即抓價
+  3. **複製 TOML / 本機 CLI**：複製產生的 `[[destinations]]` 片段貼回 [`config.toml`](config.toml)，或於本機執行 `python -m src.manage_routes add --origin KHH --destination FUK --name "高雄 → 福岡"`
 
 ---
 
