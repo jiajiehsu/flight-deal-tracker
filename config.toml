@@ -1,0 +1,190 @@
+# ==============================================================================
+# 機票低價追蹤器設定檔 (GitHub 上可直接點右上角鉛筆圖示修改並 Commit)
+# 也可透過 GitHub Pages 看盤室右上角「管理自選國家」自動產生設定貼回此檔
+# ==============================================================================
+
+[search]
+# 預設出發機場（桃園國際機場）
+origin = "TPE"
+
+# 停留天數清單（來回天數：5～8 天）
+trip_durations = [5, 6, 7, 8]
+
+# 轉機限制：
+# - "ANY"            : 不限（含直飛與轉機）
+# - "NON_STOP"       : 僅直飛
+# - "ONE_STOP"       : 最多轉機 1 次
+# - "TWO_PLUS_STOPS" : 最多轉機 2 次以上
+max_stops = "ANY"
+
+# 艙等：ECONOMY / PREMIUM_ECONOMY / BUSINESS / FIRST
+cabin_class = "ECONOMY"
+
+# 成人人數（1～9）
+adults = 1
+
+# 幣別與語系（新台幣、繁體中文、台灣站）
+currency = "TWD"
+language = "zh-TW"
+country = "TW"
+
+# 搜尋未來日期範圍（從幾天後開始、最多往後掃描幾天）
+min_days_ahead = 14
+horizon_days = 300
+
+# 逐日型資料來源（如 google_flights_free、amadeus）的輪替採樣設定：
+# 每次間隔 7 天採樣（涵蓋全年約 40 個出發日），並隨執行次數每天平移起點，幾天內補齊所有日期
+sample_step_days = 7
+
+# 每次執行查詢幾種停留天數（依執行次數輪替 5/6/7/8 天；1 次約 41 個日期）
+durations_per_run = 1
+
+# 冷啟動時每條路線查詢幾種停留天數（預設 1 種即有 ~41 個出發日，足以跨越 min_samples=15）
+bootstrap_durations = 1
+
+# 免費爬蟲每次請求之間的禮貌間隔（秒），避免觸發限流
+request_delay_sec = 0.6
+
+
+[provider]
+# 預設資料來源（可透過 GitHub Variables / Env FLIGHT_PROVIDER 覆蓋）：
+# 可選值：
+# - "google_flights_free" : 免費版，直接抓 Google Flights（免 API Key）
+# - "serpapi"             : SerpApi Google Flights Calendar API（需 Secret: SERPAPI_API_KEY）
+# - "searchapi"           : SearchAPI.io Google Flights Calendar API（需 Secret: SEARCHAPI_API_KEY）
+# - "amadeus"             : Amadeus Self-Service API（需 Secrets: AMADEUS_CLIENT_ID / AMADEUS_CLIENT_SECRET）
+# - "mock"                : 本機離線測試用假資料
+name = "google_flights_free"
+
+# 備援切換清單（依序嘗試，例如 ["serpapi", "searchapi"]；若留空 [] 則不自動切換）
+fallback = []
+
+
+[analytics]
+# 低價觸發門檻：price < mean - sd_multiplier * SD（預設低於年均價 2 個標準差）
+sd_multiplier = 2.0
+
+# 至少累積多少筆不同日期／票價樣本後，才允許觸發 -2 SD 警報（避免剛啟動誤報）
+min_samples = 15
+
+# 計算年均價與標準差的滾動天數視窗（預設 365 天）
+stats_window_days = 365
+
+# 合理最低票價下限（台幣），過濾抓錯的 $0 / $1 異常資料
+min_sane_price = 1500
+
+# 同一路線＋同一組出發回程日期，發送警報後的冷卻時間（小時）
+alert_cooldown_hours = 72
+
+# 冷卻期間若票價再續跌超過此百分比（%），仍立刻再發一次降價通知
+re_alert_drop_pct = 5.0
+
+# SQLite 原始歷史紀錄保留天數（避免資料庫檔案在 Git 裡無限膨脹）
+retention_days = 400
+
+
+[notifications]
+# 時區（用來判斷每週摘要時間與本地日期）
+timezone = "Asia/Taipei"
+
+# 每週摘要通知（週日晚上發送一次，同時當作系統正常運作的心跳回報）
+weekly_summary_enabled = true
+# 0=週一, 1=週二, 2=週三, 3=週四, 4=週五, 5=週六, 6=週日
+weekly_summary_weekday = 6
+# 該日幾點之後的排程觸發發送（預設 18 點後，搭配 21:17 排程，每週只會發一次）
+weekly_summary_min_hour = 18
+
+# 所有路線抓取皆失敗時發送異常警報到 Discord
+error_alert_enabled = true
+error_alert_cooldown_hours = 24
+
+
+# ==============================================================================
+# 預設追蹤目的地清單（10 個精選國家，可設 enabled = false 停用或自由增減）
+# 若未來想改不同出發地，也可在單一目的地加上 origin = "KHH" 覆蓋預設 TPE
+# ==============================================================================
+
+[[destinations]]
+code = "CMB"
+name = "斯里蘭卡（可倫坡）"
+region = "南亞探索"
+enabled = true
+
+[[destinations]]
+code = "ALA"
+name = "哈薩克（阿拉木圖）"
+region = "中亞探索"
+enabled = true
+
+[[destinations]]
+code = "TAS"
+name = "烏茲別克（塔什干）"
+region = "中亞探索"
+enabled = true
+
+[[destinations]]
+code = "UBN"
+name = "蒙古（烏蘭巴托）"
+region = "東北亞探索"
+enabled = true
+
+[[destinations]]
+code = "TGD"
+name = "蒙特內哥羅（波德戈里察）"
+region = "歐洲"
+enabled = true
+
+[[destinations]]
+code = "NRT"
+name = "日本（東京成田）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "KIX"
+name = "日本（大阪關西）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "ICN"
+name = "韓國（首爾仁川）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "BKK"
+name = "泰國（曼谷）"
+region = "東南亞"
+enabled = true
+
+[[destinations]]
+code = "LHR"
+name = "英國（倫敦希斯洛）"
+region = "歐洲"
+enabled = true
+
+# --- 以下為額外常用範例，把開頭 # 拿掉即可啟用 ---
+# [[destinations]]
+# code = "CDG"
+# name = "法國（巴黎戴高樂）"
+# region = "歐洲"
+# enabled = true
+
+# [[destinations]]
+# code = "SIN"
+# name = "新加坡（樟宜）"
+# region = "東南亞"
+# enabled = true
+
+# [[destinations]]
+# code = "SYD"
+# name = "澳洲（雪梨）"
+# region = "紐澳"
+# enabled = true
+
+# [[destinations]]
+# code = "SFO"
+# name = "美國（舊金山）"
+# region = "北美"
+# enabled = true

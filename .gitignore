@@ -1,0 +1,23 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Local environment & logs
+.env
+.env.*
+*.log
+.DS_Store
+
+# Keep tracked data directory, SQLite history, and Pages market JSON
+!data/
+!data/.gitkeep
+!data/flight_prices.db
+!data/latest_summary.json
+!docs/
+!docs/data/
+!docs/data/market.json

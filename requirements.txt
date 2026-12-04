@@ -1,0 +1,2 @@
+# 免費直連 Google Flights（免 API Key）
+flights>=0.11.0

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>機票看盤室 — TPE 5–8 天布林通道低價監控</title>
+  <meta
+    name="description"
+    content="以股市布林通道 (Mean ± 2 SD) 邏輯全自動追蹤桃園 (TPE) 出發至多國的 5–8 天來回機票價格走勢、月份熱力圖與超低價買進訊號。"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-code">TPE·5-8D</span>
+        <div>
+          <h1>機票布林通道看盤室</h1>
+          <p class="subtitle">年均線 Mean ± <span id="header-sd-label">2.0</span> SD 自動監控系統</p>
+        </div>
+      </div>
+      <div class="status-group">
+        <span id="data-badge" class="status-badge">載入中</span>
+        <span id="updated-at" class="meta-text">--</span>
+      </div>
+    </div>
+
+    <div class="topbar-metrics">
+      <div class="metric-chip">
+        <span class="metric-label">追蹤 / 已選</span>
+        <strong id="kpi-selected-count" class="tabular">--</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label">破下軌買點</span>
+        <strong id="kpi-buy-count" class="tabular text-buy">--</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label">全市場最低</span>
+        <strong id="kpi-market-min" class="tabular">--</strong>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-manage-countries" type="button" class="btn btn-secondary">
+        管理自選國家 / 匯出 config.toml
+      </button>
+      <button id="btn-theme-toggle" type="button" class="btn btn-icon" aria-label="切換深淺色主題" title="切換深色／淺色主題">
+        淺色模式
+      </button>
+    </div>
+  </header>
+
+  <main class="terminal-grid">
+    <aside id="watchlist-panel" class="panel watchlist-panel" aria-label="自選航線報價清單">
+      <div class="panel-header">
+        <div>
+          <h2>自選航線報價</h2>
+          <p class="panel-caption">勾選納入比較，點擊列切換主圖</p>
+        </div>
+        <div class="selection-actions">
+          <button id="btn-select-all" type="button" class="btn-link">全選</button>
+          <span class="divider-dot">·</span>
+          <button id="btn-deselect-all" type="button" class="btn-link">清除</button>
+        </div>
+      </div>
+
+      <div class="watchlist-controls">
+        <input
+          id="watchlist-search"
+          type="search"
+          class="search-input"
+          placeholder="搜尋國家或機場代碼（如 NRT、斯里蘭卡）…"
+          aria-label="搜尋國家或機場代碼"
+        />
+        <div id="region-filters" class="filter-strip" role="tablist" aria-label="區域篩選"></div>
+      </div>
+
+      <div id="watchlist-items" class="watchlist-items" role="list"></div>
+    </aside>
+
+    <section id="terminal-main" class="terminal-main" aria-label="主看盤分析區">
+      <section id="quote-header" class="panel quote-header">
+        <div class="quote-title-row">
+          <div>
+            <div class="quote-ticker-line">
+              <span id="active-route-code" class="ticker-symbol">TPE → --</span>
+              <span id="active-route-region" class="region-tag">--</span>
+              <span id="active-signal-badge" class="signal-badge">--</span>
+            </div>
+            <h2 id="active-route-name" class="active-name">請選擇航線</h2>
+          </div>
+          <a
+            id="btn-book-best"
+            class="btn btn-primary"
+            href="https://www.google.com/travel/flights"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            前往 Google Flights 查最低價 ↗
+          </a>
+        </div>
+
+        <div class="quote-kpis">
+          <div class="kpi-box">
+            <span class="kpi-label">近期最低票價</span>
+            <strong id="kpi-best-price" class="kpi-value tabular">--</strong>
+            <span id="kpi-best-dates" class="kpi-sub tabular">--</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">年均價 (Mean)</span>
+            <strong id="kpi-mean-price" class="kpi-value tabular">--</strong>
+            <span id="kpi-sample-count" class="kpi-sub tabular">--</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">買進下軌 (<span id="kpi-sd-mult">2.0</span> SD)</span>
+            <strong id="kpi-threshold-price" class="kpi-value tabular text-buy">--</strong>
+            <span id="kpi-sd-value" class="kpi-sub tabular">--</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">年度區間水位</span>
+            <div class="range-values tabular">
+              <span id="kpi-range-min">--</span>
+              <span id="kpi-range-max">--</span>
+            </div>
+            <div class="range-track" aria-hidden="true">
+              <div id="kpi-range-fill" class="range-fill"></div>
+              <div id="kpi-range-dot" class="range-dot"></div>
+            </div>
+            <span id="kpi-week-trend" class="kpi-sub tabular">--</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-panel">
+        <div id="chart-controls" class="chart-controls">
+          <div class="control-group">
+            <div class="segmented" role="group" aria-label="圖表視角">
+              <button id="mode-forward" type="button" class="seg-btn active" data-mode="forward">
+                全年出發日（布林通道）
+              </button>
+              <button id="mode-history" type="button" class="seg-btn" data-mode="history">
+                歷史採集走勢
+              </button>
+            </div>
+
+            <div id="duration-filters" class="pill-group" role="group" aria-label="停留天數篩選">
+              <button type="button" class="pill-btn active" data-days="all">全部天數</button>
+              <button type="button" class="pill-btn" data-days="5">5天</button>
+              <button type="button" class="pill-btn" data-days="6">6天</button>
+              <button type="button" class="pill-btn" data-days="7">7天</button>
+              <button type="button" class="pill-btn" data-days="8">8天</button>
+            </div>
+          </div>
+
+          <label class="slider-control" for="sd-slider">
+            <span>觸發倍率</span>
+            <input id="sd-slider" type="range" min="1.0" max="3.0" step="0.1" value="2.0" />
+            <strong id="sd-readout" class="tabular">2.0 SD</strong>
+          </label>
+        </div>
+
+        <div class="chart-legend">
+          <span class="legend-item"><i class="swatch swatch-price"></i> 票價曲線</span>
+          <span class="legend-item"><i class="swatch swatch-mean"></i> 年均線 Mean</span>
+          <span class="legend-item"><i class="swatch swatch-band"></i> ±<span id="legend-sd">2.0</span> SD 布林通道</span>
+          <span class="legend-item"><i class="swatch swatch-buy"></i> 破下軌買進點</span>
+        </div>
+
+        <div class="chart-stage">
+          <canvas id="bollinger-chart"></canvas>
+          <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
+        </div>
+
+        <div id="pinned-quote-bar" class="pinned-quote-bar">
+          <span id="pinned-quote-text" class="muted">點擊圖表任一日期可固定查看詳情與訂票連結</span>
+          <a id="pinned-quote-link" class="btn btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">
+            查該日機票 ↗
+          </a>
+        </div>
+      </section>
+
+      <section class="panel bottom-panel">
+        <div class="tab-bar" role="tablist" aria-label="市場分析面板">
+          <button id="tab-btn-heatmap" type="button" class="tab-btn active" data-tab="heatmap" role="tab" aria-selected="true">
+            月份價格熱力圖（已勾選國家）
+          </button>
+          <button id="tab-btn-signals" type="button" class="tab-btn" data-tab="signals" role="tab" aria-selected="false">
+            破下軌買進訊號快訊 (<span id="signal-tab-count">0</span>)
+          </button>
+        </div>
+
+        <div id="panel-heatmap" class="tab-content active">
+          <div id="heatmap-container" class="table-scroll"></div>
+        </div>
+
+        <div id="panel-signals" class="tab-content">
+          <div id="signals-container" class="table-scroll"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="config-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="config-modal-title">
+    <div class="modal-backdrop" id="config-modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="config-modal-title">管理自選國家 &amp; 產生 config.toml</h2>
+          <p class="panel-caption">勾選想加入追蹤的國家或新增自訂機場代碼，複製後貼回 GitHub 的 config.toml 即可自動排程。</p>
+        </div>
+        <button id="btn-close-modal" type="button" class="btn btn-icon" aria-label="關閉視窗">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="preset-grid" id="preset-country-grid"></div>
+
+        <form id="custom-airport-form" class="custom-form">
+          <input id="custom-code" type="text" maxlength="3" placeholder="3碼IATA (如 CDG)" required />
+          <input id="custom-name" type="text" placeholder="顯示名稱 (如 法國（巴黎戴高樂）)" required />
+          <input id="custom-region" type="text" placeholder="區域 (如 歐洲)" value="自訂" />
+          <button type="submit" class="btn btn-secondary">新增機場</button>
+        </form>
+
+        <div class="toml-preview-block">
+          <div class="toml-preview-header">
+            <span>產生的 <code>[[destinations]]</code> 設定片段</span>
+            <button id="btn-copy-toml" type="button" class="btn btn-primary btn-sm">複製 TOML 設定</button>
+          </div>
+          <textarea id="toml-output" class="toml-textarea" rows="8" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
