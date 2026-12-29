@@ -84,20 +84,6 @@ python -m unittest discover -s tests -v
 # 重新產生 GitHub Pages 看盤室展示資料（docs/data/market.json）
 python -m src.main --export-demo-dashboard
 
-# 依據真實歷史資料重建公開機票優惠網站（首頁 + 熱門航線 SEO 專頁 + 隱私頁 + 看盤室）
-python -m src.site_builder
-
-# 啟動本機預覽伺服器（支援 /taipei-to-tokyo-cheap-flights 等乾淨網址）
-python -m src.site_builder --serve --port 8000
-
 # 使用 mock 資料進行完整流程 Dry-Run（含週摘要預覽，不寫入 data/）
 python -m src.main --provider mock --dry-run --no-save --weekly-summary
 ```
-
-## 🌐 公開機票優惠網站與商業化設定（Go-Live 前預備）
-
-- **公開首頁 (`/`)**：預設瀏覽全部最新機票優惠，並於瀏覽器即時篩選出發機場（`TPE`、`KHH`、`RMQ`）、目的地、停留天數與折扣等級；資料庫尚無報價之機場／航線均誠實標示為資料尚缺。
-- **熱門目的地 SEO 專頁**：針對資料最完整的 5–10 個航線自動產生易讀網址（例如 `/taipei-to-tokyo-cheap-flights/`、`/taipei-to-osaka-cheap-flights/`），內含真實最低價、年均價、月份最低價表、近 3 週走勢圖與降價提醒表單。
-- **降價提醒表單 (`#alerts`)**：免帳號、免付費，支援選擇出發機場與追蹤目的地並驗證輸入；於 [`docs/site-config.js`](docs/site-config.js) 填入表單服務端點（如 Formspree / Cloudflare Worker）即可正式上線寄信。
-- **廣告版位、聯盟連結與揭露**：全站每頁皆含 CLS 預留廣告版位、可見聯盟行銷揭露與隱私權聲明（另附 `/privacy/` 專頁）；正式上線前請於 [`docs/site-config.js`](docs/site-config.js) 填入審核通過的廣告聯播網與聯盟追蹤 ID。
-- **進階布林通道看盤室 (`/terminal/`)**：保留完整 TradingView 風格布林通道圖表與自訂航線同步功能。
