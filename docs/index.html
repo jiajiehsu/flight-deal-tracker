@@ -1,901 +1,390 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-theme="light">
+<html lang="zh-Hant" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台灣機票低價雷達 — 台灣出發便宜機票即時比價與年均 -2 SD 低價監控</title>
-  <meta name="description" content="瀏覽台灣出發（TPE 桃園、KHH 高雄、RMQ 台中）飛東京、大阪、首爾、曼谷、倫敦與中南亞探索航線的真實來回票價、年均價比較與降價提醒。" />
-  <link rel="canonical" href="https://jiajiehsu.github.io/flight-deal-tracker/" />
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="台灣機票低價雷達 — 台灣出發便宜機票低價監控" />
-  <meta property="og:description" content="自動追蹤未來一年 5–8 天來回票價，依歷史年均價與標準差標出真正划算的機票買點。" />
-  <meta property="og:url" content="https://jiajiehsu.github.io/flight-deal-tracker/" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./site.css" />
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "台灣機票低價雷達", "alternateName": "Taiwan Flight Deal Radar", "description": "台灣出發（TPE、KHH、RMQ）便宜機票每日監控與年均價 -2 SD 破盤低價雷達。", "url": "https://jiajiehsu.github.io/flight-deal-tracker/"}</script>
+  <title>機票看盤室 — TPE 5–8 天布林通道低價監控</title>
+  <meta
+    name="description"
+    content="以股市布林通道 (Mean ± 2 SD) 邏輯全自動追蹤桃園 (TPE) 出發至多國的 5–8 天來回機票價格走勢、月份熱力圖與超低價買進訊號。"
+  />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body data-page="home" data-root="./" data-deals-url="./data/deals.json">
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand-link" href="./">
-        <span class="brand-mark" aria-hidden="true">✈</span>
-        <span class="brand-text">
-          <strong>台灣機票低價雷達</strong>
-          <small>Taiwan Flight Deal Radar</small>
-        </span>
-      </a>
-      <nav class="main-nav" aria-label="主要導覽">
-        <a class="nav-link active" href="./#deals">所有優惠</a><a class="nav-link" href="./#destinations">熱門航線</a><a class="nav-link" href="./#alerts">降價提醒</a><a class="nav-link" href="./terminal/">進階看盤室</a><a class="nav-link" href="./privacy/">隱私與揭露</a>
-      </nav>
-      <div class="header-meta">
-        <span class="fresh-badge live">實測資料</span>
-        <span class="updated-chip tabular" title="最後更新時間">更新 2026-12-29 07:21</span>
-        <button id="btn-theme-toggle" type="button" class="theme-btn" aria-label="切換深淺色模式">深色模式</button>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-code">TPE·5-8D</span>
+        <div>
+          <h1>機票布林通道看盤室</h1>
+          <p class="subtitle">年均線 Mean ± <span id="header-sd-label">2.0</span> SD 自動監控系統</p>
+        </div>
       </div>
+      <div class="status-group">
+        <span id="data-badge" class="status-badge">載入中</span>
+        <span id="updated-at" class="meta-text">--</span>
+      </div>
+    </div>
+
+    <div class="topbar-metrics">
+      <div class="metric-chip">
+        <span class="metric-label">追蹤 / 已選</span>
+        <strong id="kpi-selected-count" class="tabular">--</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label">破下軌買點</span>
+        <strong id="kpi-buy-count" class="tabular text-buy">--</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label">全市場最低</span>
+        <strong id="kpi-market-min" class="tabular">--</strong>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-manage-countries" type="button" class="btn btn-secondary">
+        ⚙️ 自訂航線管理
+      </button>
+      <button id="btn-theme-toggle" type="button" class="btn btn-icon" aria-label="切換深淺色主題" title="切換深色／淺色主題">
+        淺色模式
+      </button>
     </div>
   </header>
 
-  <main class="container page-main">
-    <section class="hero-card">
-      <div class="hero-copy">
-        <span class="eyebrow">TAIWAN FLIGHT DEAL RADAR · 5–8 天來回票價雷達</span>
-        <h1>一眼找出台灣出發真正划算的便宜機票</h1>
-        <p class="hero-lead">每天自動掃描未來一年來回機票並計算歷史年均價與標準差（Mean ± 2 SD），所有價格均來自真實追蹤紀錄，不造假、不灌水。</p>
-        <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="#deals">立即瀏覽所有優惠</a>
-          <a class="btn btn-secondary btn-lg" href="#alerts">訂閱免費降價提醒</a>
+  <main class="terminal-grid">
+    <aside id="watchlist-panel" class="panel watchlist-panel" aria-label="自選航線報價清單">
+      <div class="panel-header">
+        <div>
+          <h2>自選航線報價</h2>
+          <p class="panel-caption">勾選納入比較，點擊列切換主圖</p>
+        </div>
+        <div class="selection-actions">
+          <button id="btn-quick-add-route" type="button" class="btn-link">+ 新增</button>
+          <span class="divider-dot">·</span>
+          <button id="btn-select-all" type="button" class="btn-link">全選</button>
+          <span class="divider-dot">·</span>
+          <button id="btn-deselect-all" type="button" class="btn-link">清除</button>
         </div>
       </div>
-      <div class="hero-kpis tabular">
-        <div class="kpi-tile">
-          <span class="kpi-label">完整資料航線</span>
-          <strong>9 條</strong>
-          <small>共 2,408 筆有效報價</small>
-        </div>
-        <div class="kpi-tile">
-          <span class="kpi-label">目前全站最低</span>
-          <strong class="text-buy">NT$ 4,934</strong>
-          <small>TPE→ICN (首爾)</small>
-        </div>
-        <div class="kpi-tile">
-          <span class="kpi-label">低於年均優惠</span>
-          <strong>270 筆</strong>
-          <small>含 8 筆破 -2 SD 破盤價</small>
-        </div>
-        <div class="kpi-tile">
-          <span class="kpi-label">資料來源與頻率</span>
-          <strong>每日 2 次</strong>
-          <small>google_flights_free</small>
-        </div>
-      </div>
-    </section>
 
-    <aside class="ad-slot ad-slot-leaderboard" data-ad-slot="top-leaderboard" data-ad-format="auto" aria-label="廣告版位">
-      <div class="ad-slot-inner">
-        <span class="ad-badge">廣告 · Ad</span>
-        <span class="ad-copy">頁首展示廣告版位 (728×90 / 320×100) — 預留給 Google AdSense / 聯播網，上線後啟用</span>
+      <div class="watchlist-controls">
+        <input
+          id="watchlist-search"
+          type="search"
+          class="search-input"
+          placeholder="搜尋國家或機場代碼（如 NRT、斯里蘭卡）…"
+          aria-label="搜尋國家或機場代碼"
+        />
+        <div id="region-filters" class="filter-strip" role="tablist" aria-label="區域篩選"></div>
       </div>
+
+      <div id="watchlist-items" class="watchlist-items" role="list"></div>
     </aside>
 
-    <div class="disclosure-bar" role="note" aria-label="聯盟行銷與票價揭露">
-      <strong>聯盟行銷與透明揭露：</strong>
-      本站部分訂票連結（標示為合作比價連結）為聯盟行銷連結，若您透過連結完成預訂，本站可能獲得微薄佣金且<strong>不會增加您的購票成本</strong>。所有票價均自動擷取自公開航班搜尋資料，實際票價與行李規定請以航空公司或訂票平台結帳頁面為準。
-      <a href="./privacy/#affiliate-disclosure">完整揭露與隱私說明</a>
-    </div>
-
-    <section id="deals" class="section-card" aria-labelledby="deals-heading">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow">ALL CURRENT DEALS</span>
-          <h2 id="deals-heading">所有最新機票優惠（單一清單即時篩選）</h2>
-          <p class="section-desc">預設顯示全部最新優惠，可在瀏覽器即時依出發機場（TPE / KHH / RMQ）、目的地、停留天數與折扣等級篩選。</p>
+    <section id="terminal-main" class="terminal-main" aria-label="主看盤分析區">
+      <section id="quote-header" class="panel quote-header">
+        <div class="quote-title-row">
+          <div>
+            <div class="quote-ticker-line">
+              <span id="active-route-code" class="ticker-symbol">TPE → --</span>
+              <span id="active-route-region" class="region-tag">--</span>
+              <span id="active-signal-badge" class="signal-badge">--</span>
+            </div>
+            <h2 id="active-route-name" class="active-name">請選擇航線</h2>
+          </div>
+          <a
+            id="btn-book-best"
+            class="btn btn-primary"
+            href="https://www.google.com/travel/flights"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            前往 Google Flights 查最低價 ↗
+          </a>
         </div>
-        <div class="result-counter tabular" id="deals-result-count">顯示 12 / 共 270 筆精選報價</div>
-      </div>
 
-      <div class="filter-bar" role="region" aria-label="優惠篩選工具列">
-        <div class="filter-group">
-          <span class="filter-label">出發機場</span>
-          <div class="pill-row" id="origin-filter-pills">
-            <button type="button" class="filter-pill active" data-filter-origin="ALL" aria-pressed="true">全部出發地 <span class="count-pill tabular">270</span></button><button type="button" class="filter-pill" data-filter-origin="TPE" aria-pressed="false">TPE 台北桃園 <span class="count-pill tabular">270</span></button><button type="button" class="filter-pill" data-filter-origin="KHH" aria-pressed="false">KHH 高雄小港 <span class="count-pill tabular">0 · 尚缺</span></button><button type="button" class="filter-pill" data-filter-origin="RMQ" aria-pressed="false">RMQ 台中清泉崗 <span class="count-pill tabular">0 · 尚缺</span></button>
+        <div class="quote-kpis">
+          <div class="kpi-box">
+            <span class="kpi-label">近期最低票價</span>
+            <strong id="kpi-best-price" class="kpi-value tabular">--</strong>
+            <span id="kpi-best-dates" class="kpi-sub tabular">--</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">年均價 (Mean)</span>
+            <strong id="kpi-mean-price" class="kpi-value tabular">--</strong>
+            <span id="kpi-sample-count" class="kpi-sub tabular">--</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">買進下軌 (<span id="kpi-sd-mult">2.0</span> SD)</span>
+            <strong id="kpi-threshold-price" class="kpi-value tabular text-buy">--</strong>
+            <span id="kpi-sd-value" class="kpi-sub tabular">--</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">年度區間水位</span>
+            <div class="range-values tabular">
+              <span id="kpi-range-min">--</span>
+              <span id="kpi-range-max">--</span>
+            </div>
+            <div class="range-track" aria-hidden="true">
+              <div id="kpi-range-fill" class="range-fill"></div>
+              <div id="kpi-range-dot" class="range-dot"></div>
+            </div>
+            <span id="kpi-week-trend" class="kpi-sub tabular">--</span>
           </div>
         </div>
+      </section>
 
-        <div class="filter-controls-grid">
-          <label class="control-field">
-            <span>目的地</span>
-            <select id="filter-destination" class="select-input">
-              <option value="ALL">全部目的地（所有已追蹤航線）</option><option value="ICN">首爾 (ICN) — 韓國（首爾仁川）</option><option value="KIX">大阪 (KIX) — 日本（大阪關西）</option><option value="NRT">東京 (NRT) — 日本（東京成田）</option><option value="BKK">曼谷 (BKK) — 泰國（曼谷）</option><option value="LHR">倫敦 (LHR) — 英國（倫敦希斯洛）</option><option value="CMB">可倫坡 (CMB) — 斯里蘭卡（可倫坡）</option><option value="ALA">阿拉木圖 (ALA) — 哈薩克（阿拉木圖）</option><option value="TAS">塔什干 (TAS) — 烏茲別克（塔什干）</option><option value="UBN">烏蘭巴托 (UBN) — 蒙古（烏蘭巴托）</option><option value="TGD">波德戈里察 (TGD) — 資料尚缺 (0 筆)</option>
-            </select>
-          </label>
-          <label class="control-field">
-            <span>停留天數</span>
-            <select id="filter-days" class="select-input">
-              <option value="ALL">全部天數 (5–8 天)</option>
-              <option value="5">5 天</option>
-              <option value="6">6 天</option>
-              <option value="7">7 天</option>
-              <option value="8">8 天</option>
-            </select>
-          </label>
-          <label class="control-field">
-            <span>優惠等級</span>
-            <select id="filter-tier" class="select-input">
-              <option value="ALL">全部優惠</option>
-              <option value="steal">僅看破 -2 SD 破盤價</option>
-              <option value="great">超值買點（≤ -1 SD）</option>
-              <option value="below_avg">所有低於年均價</option>
-            </select>
-          </label>
-          <label class="control-field">
-            <span>排序方式</span>
-            <select id="filter-sort" class="select-input">
-              <option value="value">最划算優先（Z-Score）</option>
-              <option value="price_asc">票價由低到高</option>
-              <option value="date_asc">出發日由近到遠</option>
-              <option value="discount_desc">折扣幅度最大</option>
-            </select>
-          </label>
-          <label class="control-field">
-            <span>關鍵字</span>
-            <input id="filter-search" type="search" class="text-input" placeholder="搜尋東京、NRT、2027-09…" />
-          </label>
-        </div>
+      <section class="panel chart-panel">
+        <div id="chart-controls" class="chart-controls">
+          <div class="control-group">
+            <div class="segmented" role="group" aria-label="圖表視角">
+              <button id="mode-forward" type="button" class="seg-btn active" data-mode="forward">
+                全年出發日（布林通道）
+              </button>
+              <button id="mode-history" type="button" class="seg-btn" data-mode="history">
+                歷史採集走勢
+              </button>
+            </div>
 
-        <div class="filter-footer">
-          <span id="active-filter-summary" class="muted-sm">目前條件：全部出發地 · 全部目的地</span>
-          <button id="btn-reset-filters" type="button" class="text-btn">重設全部篩選</button>
-        </div>
-      </div>
-
-      <div id="deals-list" class="deals-grid">
-        <article class="deal-card" data-origin="TPE" data-destination="UBN" data-days="8" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → UBN</span>
-            <span class="region-pill">東北亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-ulaanbaatar-cheap-flights/">烏蘭巴托 · 蒙古（烏蘭巴托）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 18,999</div>
-          <div class="deal-mean">年均 NT$ 25,549 · -2.98 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-03 → 2027-03-11（8 天來回）</span>
-        <span>📉 低於年均 25.6%（省 NT$ 6,550）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+UBN+on+2027-03-03+through+2027-03-11&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/ubn/270303/270311/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=ubn&amp;ddate=2027-03-03&amp;rdate=2027-03-11&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-ulaanbaatar-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="UBN" data-days="8" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → UBN</span>
-            <span class="region-pill">東北亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-ulaanbaatar-cheap-flights/">烏蘭巴托 · 蒙古（烏蘭巴托）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 19,108</div>
-          <div class="deal-mean">年均 NT$ 25,549 · -2.93 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-10 → 2027-03-18（8 天來回）</span>
-        <span>📉 低於年均 25.2%（省 NT$ 6,441）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+UBN+on+2027-03-10+through+2027-03-18&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/ubn/270310/270318/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=ubn&amp;ddate=2027-03-10&amp;rdate=2027-03-18&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-ulaanbaatar-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="CMB" data-days="6" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → CMB</span>
-            <span class="region-pill">南亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-colombo-cheap-flights/">可倫坡 · 斯里蘭卡（可倫坡）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 14,475</div>
-          <div class="deal-mean">年均 NT$ 21,753 · -2.76 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-05 → 2027-03-11（6 天來回）</span>
-        <span>📉 低於年均 33.5%（省 NT$ 7,278）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+CMB+on+2027-03-05+through+2027-03-11&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/cmb/270305/270311/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=cmb&amp;ddate=2027-03-05&amp;rdate=2027-03-11&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-colombo-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="CMB" data-days="6" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → CMB</span>
-            <span class="region-pill">南亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-colombo-cheap-flights/">可倫坡 · 斯里蘭卡（可倫坡）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 14,475</div>
-          <div class="deal-mean">年均 NT$ 21,753 · -2.76 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-12 → 2027-03-18（6 天來回）</span>
-        <span>📉 低於年均 33.5%（省 NT$ 7,278）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+CMB+on+2027-03-12+through+2027-03-18&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/cmb/270312/270318/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=cmb&amp;ddate=2027-03-12&amp;rdate=2027-03-18&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-colombo-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="CMB" data-days="6" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → CMB</span>
-            <span class="region-pill">南亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-colombo-cheap-flights/">可倫坡 · 斯里蘭卡（可倫坡）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 14,679</div>
-          <div class="deal-mean">年均 NT$ 21,753 · -2.68 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-19 → 2027-03-25（6 天來回）</span>
-        <span>📉 低於年均 32.5%（省 NT$ 7,074）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+CMB+on+2027-03-19+through+2027-03-25&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/cmb/270319/270325/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=cmb&amp;ddate=2027-03-19&amp;rdate=2027-03-25&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-colombo-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="UBN" data-days="8" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → UBN</span>
-            <span class="region-pill">東北亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-ulaanbaatar-cheap-flights/">烏蘭巴托 · 蒙古（烏蘭巴托）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 19,759</div>
-          <div class="deal-mean">年均 NT$ 25,549 · -2.63 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-02-24 → 2027-03-04（8 天來回）</span>
-        <span>📉 低於年均 22.7%（省 NT$ 5,790）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+UBN+on+2027-02-24+through+2027-03-04&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/ubn/270224/270304/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=ubn&amp;ddate=2027-02-24&amp;rdate=2027-03-04&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-ulaanbaatar-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="CMB" data-days="6" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → CMB</span>
-            <span class="region-pill">南亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-colombo-cheap-flights/">可倫坡 · 斯里蘭卡（可倫坡）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 16,319</div>
-          <div class="deal-mean">年均 NT$ 21,753 · -2.06 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-26 → 2027-04-01（6 天來回）</span>
-        <span>📉 低於年均 25.0%（省 NT$ 5,434）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+CMB+on+2027-03-26+through+2027-04-01&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/cmb/270326/270401/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=cmb&amp;ddate=2027-03-26&amp;rdate=2027-04-01&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-colombo-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="UBN" data-days="8" data-tier="steal">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → UBN</span>
-            <span class="region-pill">東北亞探索</span>
-            <span class="deal-badge badge-steal">破 -2 SD 破盤價</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-ulaanbaatar-cheap-flights/">烏蘭巴托 · 蒙古（烏蘭巴托）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 21,043</div>
-          <div class="deal-mean">年均 NT$ 25,549 · -2.05 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-17 → 2027-03-25（8 天來回）</span>
-        <span>📉 低於年均 17.6%（省 NT$ 4,506）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+UBN+on+2027-03-17+through+2027-03-25&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/ubn/270317/270325/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=ubn&amp;ddate=2027-03-17&amp;rdate=2027-03-25&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-ulaanbaatar-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="UBN" data-days="8" data-tier="great">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → UBN</span>
-            <span class="region-pill">東北亞探索</span>
-            <span class="deal-badge badge-great">超值低價 ≤ -1 SD</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-ulaanbaatar-cheap-flights/">烏蘭巴托 · 蒙古（烏蘭巴托）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 21,236</div>
-          <div class="deal-mean">年均 NT$ 25,549 · -1.96 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-08 → 2027-03-16（8 天來回）</span>
-        <span>📉 低於年均 16.9%（省 NT$ 4,313）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+UBN+on+2027-03-08+through+2027-03-16&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/ubn/270308/270316/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=ubn&amp;ddate=2027-03-08&amp;rdate=2027-03-16&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-ulaanbaatar-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="NRT" data-days="8" data-tier="great">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → NRT</span>
-            <span class="region-pill">日韓熱門</span>
-            <span class="deal-badge badge-great">超值低價 ≤ -1 SD</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-tokyo-cheap-flights/">東京 · 日本（東京成田）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 6,738</div>
-          <div class="deal-mean">年均 NT$ 10,117 · -1.78 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2026-12-29 → 2027-01-06（8 天來回）</span>
-        <span>📉 低於年均 33.4%（省 NT$ 3,379）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+NRT+on+2026-12-29+through+2027-01-06&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/nrt/261229/270106/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=nrt&amp;ddate=2026-12-29&amp;rdate=2027-01-06&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-tokyo-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="TAS" data-days="8" data-tier="great">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → TAS</span>
-            <span class="region-pill">中亞探索</span>
-            <span class="deal-badge badge-great">超值低價 ≤ -1 SD</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-tashkent-cheap-flights/">塔什干 · 烏茲別克（塔什干）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 27,403</div>
-          <div class="deal-mean">年均 NT$ 40,565 · -1.75 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-04-13 → 2027-04-21（8 天來回）</span>
-        <span>📉 低於年均 32.4%（省 NT$ 13,162）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+TAS+on+2027-04-13+through+2027-04-21&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/tas/270413/270421/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=tas&amp;ddate=2027-04-13&amp;rdate=2027-04-21&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-tashkent-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-<article class="deal-card" data-origin="TPE" data-destination="TAS" data-days="8" data-tier="great">
-      <div class="deal-card-top">
-        <div>
-          <div class="deal-route-meta">
-            <span class="route-pill tabular">TPE → TAS</span>
-            <span class="region-pill">中亞探索</span>
-            <span class="deal-badge badge-great">超值低價 ≤ -1 SD</span>
-          </div>
-          <h3 class="deal-title">
-            <a href="./taipei-to-tashkent-cheap-flights/">塔什干 · 烏茲別克（塔什干）</a>
-          </h3>
-        </div>
-        <div class="deal-price-box tabular">
-          <div class="deal-price">NT$ 27,407</div>
-          <div class="deal-mean">年均 NT$ 40,565 · -1.75 SD</div>
-        </div>
-      </div>
-
-      <div class="deal-details tabular">
-        <span>📅 2027-03-30 → 2027-04-07（8 天來回）</span>
-        <span>📉 低於年均 32.4%（省 NT$ 13,158）</span>
-        <span>✈ 航空：未提供（依查票頁） · 轉機：未提供</span>
-      </div>
-
-      <div class="deal-actions">
-        <a class="btn btn-primary btn-sm" href="https://www.google.com/travel/flights?q=Flights+from+TPE+to+TAS+on+2027-03-30+through+2027-04-07&amp;curr=TWD&amp;hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Flights 查票 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="skyscanner" href="https://www.skyscanner.com.tw/transport/flights/tpe/tas/270330/270407/?currency=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Skyscanner 合作比價 ↗</a>
-        <a class="btn btn-partner btn-sm" data-affiliate-partner="tripcom" href="https://tw.trip.com/flights/showfarefirst?dcity=tpe&amp;acity=tas&amp;ddate=2027-03-30&amp;rdate=2027-04-07&amp;flighttype=rt&amp;class=y&amp;curr=TWD&amp;locale=zh-TW" target="_blank" rel="sponsored noopener noreferrer">Trip.com 合作比價 ↗</a>
-        <a class="btn btn-ghost btn-sm" href="./taipei-to-tashkent-cheap-flights/">航線分析頁 →</a>
-      </div>
-    </article>
-      </div>
-
-      <div id="deals-empty-state" class="empty-state hidden" role="status"></div>
-
-      <div class="load-more-wrap">
-        <button id="btn-load-more" type="button" class="btn btn-secondary">
-          載入更多優惠
-        </button>
-      </div>
-    </section>
-
-    <aside class="ad-slot ad-slot-infeed" data-ad-slot="in-feed-deals" data-ad-format="auto" aria-label="廣告版位">
-      <div class="ad-slot-inner">
-        <span class="ad-badge">廣告 · Ad</span>
-        <span class="ad-copy">優惠清單下方展示廣告版位 (336×280 / Responsive) — 預留給 Google AdSense / 聯播網，上線後啟用</span>
-      </div>
-    </aside>
-
-    <section id="destinations" class="section-card" aria-labelledby="destinations-heading">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow">POPULAR DESTINATIONS · SEO GUIDES</span>
-          <h2 id="destinations-heading">熱門目的地便宜機票專頁（9 個資料完整航線）</h2>
-          <p class="section-desc">以下 9 條航線皆通過資料完整度門檻（至少 15 筆歷史樣本、20 筆有效未來報價與 7 天歷史紀錄），提供獨立航線行情與月份分析。</p>
-        </div>
-      </div>
-      <div class="dest-grid">
-        <article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → ICN</span>
-                  <span class="region-pill">日韓熱門</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 21.7%</span>
-              </div>
-              <h3><a href="./taipei-to-seoul-cheap-flights/">台北飛首爾便宜機票</a></h3>
-              <p class="dest-sub">韓國（首爾仁川） · Seoul, South Korea</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 5,739</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 7,334</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 4,036</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 614 筆 · 有效報價 336 筆 · 涵蓋 11 個月 · 21 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-seoul-cheap-flights/">查看 首爾 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → KIX</span>
-                  <span class="region-pill">日韓熱門</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 20.7%</span>
-              </div>
-              <h3><a href="./taipei-to-osaka-cheap-flights/">台北飛大阪便宜機票</a></h3>
-              <p class="dest-sub">日本（大阪關西） · Osaka, Japan</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 7,648</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 9,643</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 5,488</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 603 筆 · 有效報價 337 筆 · 涵蓋 11 個月 · 21 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-osaka-cheap-flights/">查看 大阪 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → NRT</span>
-                  <span class="region-pill">日韓熱門</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 27.2%</span>
-              </div>
-              <h3><a href="./taipei-to-tokyo-cheap-flights/">台北飛東京便宜機票</a></h3>
-              <p class="dest-sub">日本（東京成田） · Tokyo, Japan</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 7,366</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 10,117</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 6,325</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 601 筆 · 有效報價 345 筆 · 涵蓋 11 個月 · 21 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-tokyo-cheap-flights/">查看 東京 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → BKK</span>
-                  <span class="region-pill">東南亞</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 11.3%</span>
-              </div>
-              <h3><a href="./taipei-to-bangkok-cheap-flights/">台北飛曼谷便宜機票</a></h3>
-              <p class="dest-sub">泰國（曼谷） · Bangkok, Thailand</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 9,060</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 10,215</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 7,095</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 595 筆 · 有效報價 331 筆 · 涵蓋 11 個月 · 20 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-bangkok-cheap-flights/">查看 曼谷 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → LHR</span>
-                  <span class="region-pill">歐洲</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 31.7%</span>
-              </div>
-              <h3><a href="./taipei-to-london-cheap-flights/">台北飛倫敦便宜機票</a></h3>
-              <p class="dest-sub">英國（倫敦希斯洛） · London, United Kingdom</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 25,491</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 37,298</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 20,999</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 530 筆 · 有效報價 330 筆 · 涵蓋 11 個月 · 22 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-london-cheap-flights/">查看 倫敦 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → CMB</span>
-                  <span class="region-pill">南亞探索</span>
-                </div>
-                <span class="deal-badge badge-steal">含 4 筆破 -2 SD 買點</span>
-              </div>
-              <h3><a href="./taipei-to-colombo-cheap-flights/">台北飛可倫坡便宜機票</a></h3>
-              <p class="dest-sub">斯里蘭卡（可倫坡） · Colombo, Sri Lanka</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 18,049</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 21,753</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 16,478</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 491 筆 · 有效報價 327 筆 · 涵蓋 11 個月 · 19 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-colombo-cheap-flights/">查看 可倫坡 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → ALA</span>
-                  <span class="region-pill">中亞探索</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 24.4%</span>
-              </div>
-              <h3><a href="./taipei-to-almaty-cheap-flights/">台北飛阿拉木圖便宜機票</a></h3>
-              <p class="dest-sub">哈薩克（阿拉木圖） · Almaty, Kazakhstan</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 22,641</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 29,964</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 17,847</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 305 筆 · 有效報價 199 筆 · 涵蓋 10 個月 · 17 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-almaty-cheap-flights/">查看 阿拉木圖 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → TAS</span>
-                  <span class="region-pill">中亞探索</span>
-                </div>
-                <span class="deal-badge badge-below">低於年均 32.4%</span>
-              </div>
-              <h3><a href="./taipei-to-tashkent-cheap-flights/">台北飛塔什干便宜機票</a></h3>
-              <p class="dest-sub">烏茲別克（塔什干） · Tashkent, Uzbekistan</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 27,407</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 40,565</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 25,489</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 186 筆 · 有效報價 124 筆 · 涵蓋 5 個月 · 19 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-tashkent-cheap-flights/">查看 塔什干 低價行情 →</a>
-              </div>
-            </article><article class="dest-card">
-              <div class="dest-card-head">
-                <div>
-                  <span class="route-pill tabular">TPE → UBN</span>
-                  <span class="region-pill">東北亞探索</span>
-                </div>
-                <span class="deal-badge badge-steal">含 4 筆破 -2 SD 買點</span>
-              </div>
-              <h3><a href="./taipei-to-ulaanbaatar-cheap-flights/">台北飛烏蘭巴托便宜機票</a></h3>
-              <p class="dest-sub">蒙古（烏蘭巴托） · Ulaanbaatar, Mongolia</p>
-              <div class="dest-stats tabular">
-                <div><span>近期最低</span><strong>NT$ 23,737</strong></div>
-                <div><span>歷史年均</span><strong>NT$ 25,549</strong></div>
-                <div><span>-2 SD 門檻</span><strong class="text-buy">NT$ 21,149</strong></div>
-              </div>
-              <p class="dest-meta tabular">樣本 135 筆 · 有效報價 79 筆 · 涵蓋 4 個月 · 17 天歷史</p>
-              <div class="dest-card-foot">
-                <a class="btn btn-secondary btn-sm" href="./taipei-to-ulaanbaatar-cheap-flights/">查看 烏蘭巴托 低價行情 →</a>
-              </div>
-            </article>
-      </div>
-      <div class="missing-data-box" role="note">
-          <h3>資料完整度與缺漏透明說明</h3>
-          <ul><li><strong>TPE-TGD 蒙特內哥羅（波德戈里察）</strong>：資料尚缺：樣本數不足 (0 &lt; 15)；有效報價不足 (0 &lt; 20)；歷史追蹤天數不足 (0 &lt; 7)；無最新最低報價（未建立目的地專頁，亦不虛構票價）</li><li><strong>KHH（高雄小港）出發航線</strong>：目前資料庫尚無 KHH 出發報價（0 筆），篩選器已預留並誠實標示為資料尚缺。</li><li><strong>RMQ（台中清泉崗）出發航線</strong>：目前資料庫尚無 RMQ 出發報價（0 筆），篩選器已預留並誠實標示為資料尚缺。</li></ul>
-          <p class="muted-sm">註：目前免費航班來源未回傳航空公司代碼與轉機次數，因此所有卡片皆誠實標示「未提供」，絕不捏造資料。</p>
-        </div>
-    </section>
-
-    <section id="alerts" class="section-card alert-section" aria-labelledby="alert-form-title">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow">PRICE-DROP ALERTS</span>
-          <h2 id="alert-form-title">訂閱降價提醒（免費，免註冊帳號）</h2>
-          <p class="section-desc">選擇想追蹤的出發機場與目的地，當票價跌破歷史年均價基準時通知您。目前僅提供免費登記表單，無須付費、免建帳號。</p>
-        </div>
-      </div>
-
-      <form class="alert-form" data-alert-form novalidate>
-        <div class="form-row">
-          <label class="field-label" for="alert-email">電子郵件 Email <span class="req">*</span></label>
-          <input
-            id="alert-email"
-            name="email"
-            type="email"
-            class="text-input"
-            placeholder="you@example.com"
-            autocomplete="email"
-            required
-          />
-          <p class="field-error hidden" data-error-for="email" role="alert"></p>
-        </div>
-
-        <fieldset class="form-fieldset">
-          <legend class="field-label">出發機場（可複選） <span class="req">*</span></legend>
-          <div class="choice-grid">
-            <label class="choice-pill">
-          <input type="checkbox" name="alert_origins" value="TPE" checked />
-          <span>TPE 台北桃園</span>
-        </label><label class="choice-pill">
-          <input type="checkbox" name="alert_origins" value="KHH" />
-          <span>KHH 高雄小港</span>
-        </label><label class="choice-pill">
-          <input type="checkbox" name="alert_origins" value="RMQ" />
-          <span>RMQ 台中清泉崗</span>
-        </label>
-          </div>
-          <p class="field-hint">註：目前僅 TPE（台北桃園）已有完整歷史票價資料；若勾選 KHH（高雄）或 RMQ（台中），將於未來新增該機場追蹤時優先通知。</p>
-          <p class="field-error hidden" data-error-for="origins" role="alert"></p>
-        </fieldset>
-
-        <fieldset class="form-fieldset">
-          <div class="fieldset-header">
-            <legend class="field-label">追蹤目的地（至少選 1 個） <span class="req">*</span></legend>
-            <div class="mini-actions">
-              <button type="button" class="text-btn" data-alert-select="all">全選</button>
-              <button type="button" class="text-btn" data-alert-select="clear">清除</button>
+            <div id="duration-filters" class="pill-group" role="group" aria-label="停留天數篩選">
+              <button type="button" class="pill-btn active" data-days="all">全部天數</button>
+              <button type="button" class="pill-btn" data-days="5">5天</button>
+              <button type="button" class="pill-btn" data-days="6">6天</button>
+              <button type="button" class="pill-btn" data-days="7">7天</button>
+              <button type="button" class="pill-btn" data-days="8">8天</button>
             </div>
           </div>
-          <div class="choice-grid">
-            <label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="ICN" checked />
-              <span>首爾 (ICN)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="KIX" checked />
-              <span>大阪 (KIX)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="NRT" checked />
-              <span>東京 (NRT)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="BKK" />
-              <span>曼谷 (BKK)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="LHR" />
-              <span>倫敦 (LHR)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="CMB" />
-              <span>可倫坡 (CMB)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="ALA" />
-              <span>阿拉木圖 (ALA)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="TAS" />
-              <span>塔什干 (TAS)</span>
-            </label><label class="choice-pill">
-              <input type="checkbox" name="alert_destinations" value="UBN" />
-              <span>烏蘭巴托 (UBN)</span>
-            </label>
-          </div>
-          <p class="field-error hidden" data-error-for="destinations" role="alert"></p>
-        </fieldset>
 
-        <div class="form-row form-row-inline">
-          <div class="inline-field">
-            <label class="field-label" for="alert-threshold">提醒門檻</label>
-            <select id="alert-threshold" name="threshold" class="select-input">
-              <option value="2sd">僅限破盤特價（低於年均 -2 SD）</option>
-              <option value="1sd" selected>超值低價（低於年均 -1 SD 或 15% 以上）</option>
-              <option value="weekly">每週最低價精選摘要</option>
-            </select>
-          </div>
-          <div class="inline-field">
-            <label class="field-label" for="alert-max-price">預算上限（選填，TWD）</label>
-            <input
-              id="alert-max-price"
-              name="max_price"
-              type="number"
-              min="1500"
-              max="200000"
-              step="500"
-              class="text-input"
-              placeholder="例如 10000"
-            />
-            <p class="field-error hidden" data-error-for="max_price" role="alert"></p>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <label class="consent-check">
-            <input type="checkbox" name="consent" required />
-            <span>我同意本站依據 <a href="./privacy/">隱私權聲明</a> 紀錄上述降價提醒偏好，且可隨時取消訂閱。</span>
+          <label class="slider-control" for="sd-slider">
+            <span>觸發倍率</span>
+            <input id="sd-slider" type="range" min="1.0" max="3.0" step="0.1" value="2.0" />
+            <strong id="sd-readout" class="tabular">2.0 SD</strong>
           </label>
-          <p class="field-error hidden" data-error-for="consent" role="alert"></p>
         </div>
 
-        <div class="form-submit-row">
-          <button type="submit" class="btn btn-primary btn-lg">追蹤降價提醒</button>
-          <span class="privacy-micro">我們不會販售您的 Email，無付費方案亦無須密碼。</span>
+        <div class="chart-legend">
+          <span class="legend-item"><i class="swatch swatch-price"></i> 票價曲線</span>
+          <span class="legend-item"><i class="swatch swatch-mean"></i> 年均線 Mean</span>
+          <span class="legend-item"><i class="swatch swatch-band"></i> ±<span id="legend-sd">2.0</span> SD 布林通道</span>
+          <span class="legend-item"><i class="swatch swatch-buy"></i> 破下軌買進點</span>
         </div>
 
-        <div class="form-status hidden" data-form-status role="status" aria-live="polite"></div>
-      </form>
+        <div class="chart-stage">
+          <canvas id="bollinger-chart"></canvas>
+          <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
+        </div>
+
+        <div id="pinned-quote-bar" class="pinned-quote-bar">
+          <span id="pinned-quote-text" class="muted">點擊圖表任一日期可固定查看詳情與訂票連結</span>
+          <a id="pinned-quote-link" class="btn btn-sm hidden" href="#" target="_blank" rel="noopener noreferrer">
+            查該日機票 ↗
+          </a>
+        </div>
+      </section>
+
+      <section class="panel bottom-panel">
+        <div class="tab-bar" role="tablist" aria-label="市場分析面板">
+          <button id="tab-btn-heatmap" type="button" class="tab-btn active" data-tab="heatmap" role="tab" aria-selected="true">
+            月份價格熱力圖（已勾選國家）
+          </button>
+          <button id="tab-btn-signals" type="button" class="tab-btn" data-tab="signals" role="tab" aria-selected="false">
+            破下軌買進訊號快訊 (<span id="signal-tab-count">0</span>)
+          </button>
+        </div>
+
+        <div id="panel-heatmap" class="tab-content active">
+          <div id="heatmap-container" class="table-scroll"></div>
+        </div>
+
+        <div id="panel-signals" class="tab-content">
+          <div id="signals-container" class="table-scroll"></div>
+        </div>
+      </section>
     </section>
   </main>
 
-  <div class="container footer-ad-wrap">
-    <aside class="ad-slot ad-slot-leaderboard" data-ad-slot="footer-banner" data-ad-format="auto" aria-label="廣告版位">
-      <div class="ad-slot-inner">
-        <span class="ad-badge">廣告 · Ad</span>
-        <span class="ad-copy">頁尾橫幅廣告版位 (728×90 / 320×100) — 預留給 Google AdSense / 聯播網，上線後啟用</span>
+  <div id="config-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="config-modal-title">
+    <div class="modal-backdrop" id="config-modal-backdrop"></div>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="config-modal-title">⚙️ 自訂航線管理（出發地＋目的地）</h2>
+          <p class="panel-caption">自由新增、編輯、開關或刪除追蹤航線；支援一鍵同步回 GitHub、GitHub Actions 表單免改檔，或複製 TOML 手動貼回。</p>
+        </div>
+        <button id="btn-close-modal" type="button" class="btn btn-icon" aria-label="關閉視窗">✕</button>
       </div>
-    </aside>
+
+      <div class="modal-body">
+        <section class="modal-section">
+          <div class="section-heading">
+            <h3 id="route-form-heading">新增自訂航線</h3>
+            <span class="muted">輸入 3 碼 IATA 機場代碼，支援自訂不同出發機場（如 TPE、KHH、TSA）</span>
+          </div>
+
+          <form id="custom-airport-form" class="custom-form custom-form-route">
+            <input
+              id="custom-origin"
+              type="text"
+              maxlength="3"
+              list="origin-iata-list"
+              placeholder="出發 (如 TPE)"
+              value="TPE"
+              aria-label="出發機場 3 碼 IATA"
+              required
+            />
+            <input
+              id="custom-code"
+              type="text"
+              maxlength="3"
+              placeholder="目的地 (如 FUK)"
+              aria-label="目的地機場 3 碼 IATA"
+              required
+            />
+            <input
+              id="custom-name"
+              type="text"
+              placeholder="顯示名稱 (如 日本（福岡）)"
+              aria-label="顯示名稱"
+              required
+            />
+            <input
+              id="custom-region"
+              type="text"
+              list="region-suggestions"
+              placeholder="區域 (如 日韓熱門)"
+              value="自訂"
+              aria-label="區域分類"
+            />
+            <input
+              id="custom-min-price"
+              type="number"
+              min="1"
+              step="100"
+              placeholder="最低價下限(選填)"
+              aria-label="單一路線合理最低價下限（選填）"
+            />
+            <div class="form-actions">
+              <button id="btn-submit-route" type="submit" class="btn btn-primary">+ 加入航線</button>
+              <button id="btn-cancel-edit" type="button" class="btn btn-secondary hidden">取消</button>
+            </div>
+          </form>
+
+          <datalist id="origin-iata-list">
+            <option value="TPE">桃園 (TPE)</option>
+            <option value="KHH">高雄 (KHH)</option>
+            <option value="TSA">台北松山 (TSA)</option>
+            <option value="RMQ">台中 (RMQ)</option>
+            <option value="HKG">香港 (HKG)</option>
+            <option value="NRT">東京成田 (NRT)</option>
+          </datalist>
+          <datalist id="region-suggestions">
+            <option value="日韓熱門"></option>
+            <option value="東南亞"></option>
+            <option value="歐洲"></option>
+            <option value="北美"></option>
+            <option value="紐澳"></option>
+            <option value="南亞探索"></option>
+            <option value="中亞探索"></option>
+            <option value="東北亞探索"></option>
+            <option value="自訂"></option>
+          </datalist>
+
+          <div id="route-form-msg" class="inline-feedback hidden" role="status"></div>
+
+          <div class="quick-presets-block">
+            <span class="muted">快速加入常用航線：</span>
+            <div id="quick-presets-strip" class="quick-presets-strip"></div>
+          </div>
+        </section>
+
+        <section class="modal-section">
+          <div class="section-heading">
+            <h3 id="managed-routes-summary">目前航線清單</h3>
+            <button id="btn-reset-routes" type="button" class="btn-link">恢復成目前 Repo 設定</button>
+          </div>
+          <div id="managed-routes-list" class="managed-routes-list"></div>
+        </section>
+
+        <section class="modal-section sync-section">
+          <div class="section-heading">
+            <h3>方式一：一鍵同步回 GitHub（直接更新 config.toml）</h3>
+            <span class="muted">Token 僅存於本機瀏覽器，直接呼叫 GitHub API，不經第三方伺服器</span>
+          </div>
+
+          <div class="sync-grid">
+            <label class="sync-field">
+              <span>Repository (owner/repo)</span>
+              <input id="gh-repo" type="text" placeholder="例如 jiajiehsu/flight-deal-tracker" />
+            </label>
+            <label class="sync-field sync-field-sm">
+              <span>分支 Branch</span>
+              <input id="gh-branch" type="text" value="main" />
+            </label>
+            <label class="sync-field sync-field-token">
+              <span>
+                GitHub Fine-Grained Token
+                <a
+                  href="https://github.com/settings/personal-access-tokens/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-link"
+                >建立 Token ↗</a>
+              </span>
+              <div class="token-row">
+                <input
+                  id="gh-token"
+                  type="password"
+                  autocomplete="off"
+                  placeholder="需此 Repo 的 Contents (Read & Write) 與 Actions (Read & Write) 權限"
+                />
+                <button id="btn-clear-token" type="button" class="btn btn-secondary btn-sm">清除</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="sync-footer">
+            <label class="checkbox-inline">
+              <input id="gh-trigger-fetch" type="checkbox" checked />
+              <span>同步後立即執行一次抓價並更新看盤室</span>
+            </label>
+            <button id="btn-sync-github" type="button" class="btn btn-primary">
+              🚀 一鍵同步到 GitHub
+            </button>
+          </div>
+          <div id="gh-sync-status" class="inline-feedback hidden" role="status"></div>
+        </section>
+
+        <section class="modal-section">
+          <div class="toml-preview-header">
+            <span><strong>方式二：免 Token 操作</strong>（複製 <code>[[destinations]]</code> 片段或使用 GitHub Actions 表單）</span>
+            <div class="toml-actions">
+              <a
+                id="link-manage-workflow"
+                class="btn btn-secondary btn-sm"
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Actions 表單增刪 ↗
+              </a>
+              <a
+                id="link-edit-config"
+                class="btn btn-secondary btn-sm"
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                編輯 config.toml ↗
+              </a>
+              <button id="btn-copy-toml" type="button" class="btn btn-primary btn-sm">複製 TOML</button>
+            </div>
+          </div>
+          <textarea id="toml-output" class="toml-textarea" rows="8" readonly></textarea>
+        </section>
+      </div>
+    </div>
   </div>
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div class="footer-col">
-        <h3>台灣機票低價雷達</h3>
-        <p class="footer-note">每日由 GitHub Actions 自動追蹤未來一年 5–8 天來回機票與歷史年均價基準，跌破年均 -2 SD 時同步推送 Discord 低價警報。</p>
-        <p class="footer-note tabular">最新資料時間：2026-12-29 07:21（台幣 TWD、經濟艙 1 成人來回）</p>
-      </div>
-      <div class="footer-col">
-        <h4>熱門便宜機票專頁</h4>
-        <ul class="footer-links">
-          <li><a href="./taipei-to-seoul-cheap-flights/">台北飛首爾 (TPE→ICN)</a></li><li><a href="./taipei-to-osaka-cheap-flights/">台北飛大阪 (TPE→KIX)</a></li><li><a href="./taipei-to-tokyo-cheap-flights/">台北飛東京 (TPE→NRT)</a></li><li><a href="./taipei-to-bangkok-cheap-flights/">台北飛曼谷 (TPE→BKK)</a></li><li><a href="./taipei-to-london-cheap-flights/">台北飛倫敦 (TPE→LHR)</a></li><li><a href="./taipei-to-colombo-cheap-flights/">台北飛可倫坡 (TPE→CMB)</a></li><li><a href="./taipei-to-almaty-cheap-flights/">台北飛阿拉木圖 (TPE→ALA)</a></li><li><a href="./taipei-to-tashkent-cheap-flights/">台北飛塔什干 (TPE→TAS)</a></li><li><a href="./taipei-to-ulaanbaatar-cheap-flights/">台北飛烏蘭巴托 (TPE→UBN)</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h4>聯盟揭露與隱私聲明</h4>
-        <p class="footer-note" id="footer-affiliate-note">
-          <strong>聯盟行銷揭露：</strong>本站透過展示型廣告與合作比價聯盟連結維持運作，經由合作連結訂票不會增加您的費用，所有低價排序皆依真實票價與歷史統計客觀計算。
-        </p>
-        <p class="footer-note" id="footer-privacy-note">
-          <strong>隱私權聲明：</strong>本站不強制建立帳號、亦無任何付費收款機制。降價提醒表單僅蒐集您主動填寫的電子郵件與追蹤航線偏好；目前預覽版僅儲存在您的瀏覽器本機，待正式上線串接郵件服務後才會啟用寄送。
-          <a href="./privacy/">閱讀完整隱私權政策</a>
-        </p>
-      </div>
-    </div>
-    <div class="container footer-bottom">
-      <span>© 2026 台灣機票低價雷達 · 僅供機票價格資訊參考，實際金額以訂票頁為準</span>
-      <span class="footer-bottom-links">
-        <a href="./">首頁</a>
-        <a href="./terminal/">布林通道看盤室</a>
-        <a href="./privacy/">隱私與聯盟揭露</a>
-      </span>
-    </div>
-  </footer>
-  <script src="./site-config.js"></script>
-  <script src="./site.js"></script>
+
+  <script src="./app.js"></script>
 </body>
 </html>

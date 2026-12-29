@@ -15,7 +15,6 @@ from zoneinfo import ZoneInfo
 from src.analytics import compute_route_stats, detect_deals
 from src.config import AppConfig, load_config
 from src.dashboard_export import export_market_data, generate_demo_market_data
-from src.site_builder import build_site
 from src.models import DealAlert, RouteQuery, RouteStats
 from src.notifier.discord import DiscordNotifier, NotificationError
 from src.providers import ProviderManager
@@ -57,11 +56,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--export-demo-dashboard",
         action="store_true",
         help="Generate synthetic demo market.json for the web terminal and exit",
-    )
-    parser.add_argument(
-        "--build-site",
-        action="store_true",
-        help="Build the public static flight deal website from market.json and exit",
     )
     return parser.parse_args(argv)
 
@@ -438,18 +432,6 @@ def main(argv: list[str] | None = None) -> int:
             "Exported demo dashboard market.json with %d routes to %s",
             len(payload["routes"]),
             cfg.market_data_path,
-        )
-        return 0
-    if args.build_site:
-        report = build_site(
-            market_data_path=cfg.market_data_path,
-            output_dir=cfg.market_data_path.parent.parent,
-        )
-        logger.info(
-            "Built static site into %s with %d destination pages and %d shared deals.",
-            report["output_dir"],
-            len(report["qualifying"]),
-            report["deals_count"],
         )
         return 0
     return run_tracker(
