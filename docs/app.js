@@ -1624,8 +1624,9 @@
     applyTheme(savedTheme);
 
     let data = null;
+    const marketUrl = document.body?.dataset?.marketUrl || "./data/market.json";
     try {
-      const resp = await fetch("./data/market.json", { cache: "no-store" });
+      const resp = await fetch(marketUrl, { cache: "no-store" });
       if (resp.ok) data = await resp.json();
     } catch (_) {}
 
