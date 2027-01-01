@@ -132,7 +132,7 @@ enabled = true
 code = "TGD"
 name = "蒙特內哥羅（波德戈里察）"
 region = "歐洲"
-enabled = true
+enabled = false
 
 [[destinations]]
 code = "NRT"
@@ -161,6 +161,134 @@ enabled = true
 [[destinations]]
 code = "LHR"
 name = "英國（倫敦希斯洛）"
+region = "歐洲"
+enabled = true
+
+# --- 高雄（KHH）出發：與 TPE 相同目的地（TGD 已停用，故不列入）---
+[[destinations]]
+code = "CMB"
+origin = "KHH"
+name = "高雄 → 斯里蘭卡（可倫坡）"
+region = "南亞探索"
+enabled = true
+
+[[destinations]]
+code = "ALA"
+origin = "KHH"
+name = "高雄 → 哈薩克（阿拉木圖）"
+region = "中亞探索"
+enabled = true
+
+[[destinations]]
+code = "TAS"
+origin = "KHH"
+name = "高雄 → 烏茲別克（塔什干）"
+region = "中亞探索"
+enabled = true
+
+[[destinations]]
+code = "UBN"
+origin = "KHH"
+name = "高雄 → 蒙古（烏蘭巴托）"
+region = "東北亞探索"
+enabled = true
+
+[[destinations]]
+code = "NRT"
+origin = "KHH"
+name = "高雄 → 日本（東京成田）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "KIX"
+origin = "KHH"
+name = "高雄 → 日本（大阪關西）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "ICN"
+origin = "KHH"
+name = "高雄 → 韓國（首爾仁川）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "BKK"
+origin = "KHH"
+name = "高雄 → 泰國（曼谷）"
+region = "東南亞"
+enabled = true
+
+[[destinations]]
+code = "LHR"
+origin = "KHH"
+name = "高雄 → 英國（倫敦希斯洛）"
+region = "歐洲"
+enabled = true
+
+# --- 台中（RMQ）出發：與 TPE 相同目的地（TGD 已停用，故不列入）---
+[[destinations]]
+code = "CMB"
+origin = "RMQ"
+name = "台中 → 斯里蘭卡（可倫坡）"
+region = "南亞探索"
+enabled = true
+
+[[destinations]]
+code = "ALA"
+origin = "RMQ"
+name = "台中 → 哈薩克（阿拉木圖）"
+region = "中亞探索"
+enabled = true
+
+[[destinations]]
+code = "TAS"
+origin = "RMQ"
+name = "台中 → 烏茲別克（塔什干）"
+region = "中亞探索"
+enabled = true
+
+[[destinations]]
+code = "UBN"
+origin = "RMQ"
+name = "台中 → 蒙古（烏蘭巴托）"
+region = "東北亞探索"
+enabled = true
+
+[[destinations]]
+code = "NRT"
+origin = "RMQ"
+name = "台中 → 日本（東京成田）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "KIX"
+origin = "RMQ"
+name = "台中 → 日本（大阪關西）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "ICN"
+origin = "RMQ"
+name = "台中 → 韓國（首爾仁川）"
+region = "日韓熱門"
+enabled = true
+
+[[destinations]]
+code = "BKK"
+origin = "RMQ"
+name = "台中 → 泰國（曼谷）"
+region = "東南亞"
+enabled = true
+
+[[destinations]]
+code = "LHR"
+origin = "RMQ"
+name = "台中 → 英國（倫敦希斯洛）"
 region = "歐洲"
 enabled = true
 
