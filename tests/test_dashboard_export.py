@@ -78,7 +78,7 @@ class TestDashboardExport(unittest.TestCase):
             self.assertTrue(out_path.is_file())
             parsed = json.loads(out_path.read_text(encoding="utf-8"))
             self.assertTrue(parsed["is_demo"])
-            self.assertEqual(len(parsed["routes"]), 10)
+            self.assertEqual(len(parsed["routes"]), 27)
             self.assertEqual(parsed["routes"][0]["destination"], "CMB")
             self.assertGreater(len(parsed["routes"][0]["quotes"]), 100)
             self.assertEqual(len(parsed["routes"][0]["history"]), 14)
@@ -124,7 +124,7 @@ class TestDashboardExport(unittest.TestCase):
                 self.assertTrue(market_path.is_file())
                 exported = json.loads(market_path.read_text(encoding="utf-8"))
                 self.assertFalse(exported["is_demo"])
-                self.assertEqual(len(exported["routes"]), 10)
+                self.assertEqual(len(exported["routes"]), 27)
 
 
 if __name__ == "__main__":

@@ -28,10 +28,17 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(cfg.search.currency, "TWD")
         self.assertEqual(cfg.provider.name, "google_flights_free")
         self.assertEqual(cfg.analytics.sd_multiplier, 2.0)
+        # TPE origin (TGD disabled) + KHH origin + RMQ origin, each with the same 9 destinations
+        tpe_dests = ["CMB", "ALA", "TAS", "UBN", "NRT", "KIX", "ICN", "BKK", "LHR"]
         self.assertEqual(
             [d.code for d in cfg.enabled_destinations],
-            ["CMB", "ALA", "TAS", "UBN", "TGD", "NRT", "KIX", "ICN", "BKK", "LHR"],
+            tpe_dests + tpe_dests + tpe_dests,
         )
+        self.assertEqual(
+            [d.origin or cfg.search.origin for d in cfg.enabled_destinations],
+            ["TPE"] * 9 + ["KHH"] * 9 + ["RMQ"] * 9,
+        )
+        self.assertNotIn("TGD", [d.code for d in cfg.enabled_destinations])
         self.assertEqual(cfg.enabled_destinations[0].region, "南亞探索")
         self.assertEqual(cfg.market_data_path, Path("docs/data/market.json"))
 

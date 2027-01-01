@@ -169,12 +169,20 @@ class TestEndToEndPipeline(unittest.TestCase):
                 self.assertTrue(market_path.is_file())
                 summary_data = json.loads(summary_path.read_text(encoding="utf-8"))
                 self.assertEqual(summary_data["status"], "ok")
-                self.assertEqual(len(summary_data["deals_triggered"]), 1)
-                self.assertEqual(summary_data["deals_triggered"][0]["route_id"], "TPE-CMB")
-                # Sent 1 deal message + 1 weekly summary message
-                self.assertEqual(len(sent_payloads), 2)
-                self.assertIn("超低價", sent_payloads[0]["embeds"][0]["title"])
-                self.assertIn("每週機票價格趨勢摘要", sent_payloads[1]["embeds"][0]["title"])
+                # Mock injects a deal on CMB for every origin; the injected TPE-CMB deal must be present.
+                # Non-injected routes may also cross -2 SD by mock noise, so only check the injected set.
+                triggered_ids = {d["route_id"] for d in summary_data["deals_triggered"]}
+                self.assertTrue({"TPE-CMB", "KHH-CMB", "RMQ-CMB"} <= triggered_ids)
+                # Deal alerts and the weekly summary are both chunked into Discord messages (the summary
+                # grows with the route count); every triggered deal must be sent once, and all
+                # remaining messages must be weekly-summary chunks.
+                summary_payloads = [p for p in sent_payloads if "每週機票價格趨勢摘要" in p["embeds"][0]["title"]]
+                deal_payloads = [p for p in sent_payloads if p not in summary_payloads]
+                self.assertGreaterEqual(len(summary_payloads), 1)
+                self.assertEqual(
+                    sum(len(p["embeds"]) for p in deal_payloads),
+                    len(summary_data["deals_triggered"]),
+                )
 
                 # Run again 1 hour later on the same Sunday checking the same slot ->
                 # deal cooldown and weekly summary ISO-week guard must both suppress duplicates

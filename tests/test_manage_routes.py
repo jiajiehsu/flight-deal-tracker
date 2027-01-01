@@ -55,7 +55,7 @@ class TestManageRoutes(unittest.TestCase):
             self.assertEqual(r2.min_sane_price, 3500)
 
             cfg = load_config(cfg_path)
-            self.assertEqual(len(cfg.destinations), 12)
+            self.assertEqual(len(cfg.destinations), 30)
             # Non-destination config sections must remain intact
             self.assertEqual(cfg.search.origin, "TPE")
             self.assertEqual(cfg.analytics.sd_multiplier, 2.0)
@@ -71,7 +71,7 @@ class TestManageRoutes(unittest.TestCase):
             self.assertEqual(action3, "updated")
             self.assertEqual(r3.name, '高雄 "直飛" 福岡')
             cfg_after = load_config(cfg_path)
-            self.assertEqual(len(cfg_after.destinations), 12)
+            self.assertEqual(len(cfg_after.destinations), 30)
 
     def test_toggle_and_remove_route_and_protect_last_enabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -80,15 +80,15 @@ class TestManageRoutes(unittest.TestCase):
             disabled = set_route_enabled(cfg_path, destination="LHR", enabled=False)
             self.assertFalse(disabled.enabled)
             cfg = load_config(cfg_path)
-            self.assertEqual(len(cfg.destinations), 10)
-            self.assertEqual(len(cfg.enabled_destinations), 9)
+            self.assertEqual(len(cfg.destinations), 28)
+            self.assertEqual(len(cfg.enabled_destinations), 26)
 
             enabled = set_route_enabled(cfg_path, destination="LHR", enabled=True)
             self.assertTrue(enabled.enabled)
 
             removed = remove_route(cfg_path, destination="LHR")
             self.assertEqual(removed.code, "LHR")
-            self.assertEqual(len(load_config(cfg_path).destinations), 9)
+            self.assertEqual(len(load_config(cfg_path).destinations), 27)
 
             # Removing a non-existent route raises ConfigError
             with self.assertRaises(ConfigError):
@@ -96,7 +96,7 @@ class TestManageRoutes(unittest.TestCase):
 
             # Disable all but one, then verify disabling/removing the last enabled route fails
             for d in list(load_config(cfg_path).destinations)[1:]:
-                set_route_enabled(cfg_path, destination=d.code, enabled=False)
+                set_route_enabled(cfg_path, destination=d.code, enabled=False, origin=d.origin or "TPE")
 
             last_code = load_config(cfg_path).enabled_destinations[0].code
             with self.assertRaises(ConfigError):
@@ -123,9 +123,9 @@ class TestManageRoutes(unittest.TestCase):
                     "--origin",
                     "KHH",
                     "--destination",
-                    "NRT",
+                    "FUK",
                     "--name",
-                    "高雄 → 東京成田",
+                    "高雄 → 福岡",
                     "--region",
                     "日韓熱門",
                 ]
@@ -144,18 +144,18 @@ class TestManageRoutes(unittest.TestCase):
                 out_market,
                 now_local=datetime(2026, 12, 4, 9, 17, tzinfo=timezone.utc),
             )
-            # Active routes exclude disabled TGD, while configured_routes includes all 11
-            self.assertEqual(len(payload["routes"]), 10)
-            self.assertEqual(len(payload["configured_routes"]), 11)
-            khh_nrt = [r for r in payload["configured_routes"] if r["route_id"] == "KHH-NRT"]
+            # Active routes exclude disabled TGD, while configured_routes includes all 29
+            self.assertEqual(len(payload["routes"]), 28)
+            self.assertEqual(len(payload["configured_routes"]), 29)
+            khh_fuk = [r for r in payload["configured_routes"] if r["route_id"] == "KHH-FUK"]
             tgd = [r for r in payload["configured_routes"] if r["route_id"] == "TPE-TGD"]
-            self.assertEqual(len(khh_nrt), 1)
-            self.assertTrue(khh_nrt[0]["enabled"])
+            self.assertEqual(len(khh_fuk), 1)
+            self.assertTrue(khh_fuk[0]["enabled"])
             self.assertEqual(len(tgd), 1)
             self.assertFalse(tgd[0]["enabled"])
 
             parsed = json.loads(out_market.read_text(encoding="utf-8"))
-            self.assertEqual(len(parsed["configured_routes"]), 11)
+            self.assertEqual(len(parsed["configured_routes"]), 29)
 
 
 if __name__ == "__main__":
